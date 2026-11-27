@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   url.searchParams.set("access_token", token);
   url.searchParams.set("geometries", "geojson");
   url.searchParams.set("overview", "full");
+  url.searchParams.set("annotations", "duration,congestion");
   url.searchParams.set("language", "fr");
   const res = await fetch(url.toString(), { cache: "no-store" });
   if (!res.ok) {

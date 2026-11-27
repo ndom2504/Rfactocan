@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
-import { api, getApiUrl, getToken } from "@/lib/api";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { api } from "@/lib/api";
+import { InteractiveRouteMap } from "@/components/interactive-route-map";
 import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
@@ -30,23 +31,9 @@ export function RouteMapPicker({
   const [fromHits, setFromHits] = useState<Suggestion[]>([]);
   const [toHits, setToHits] = useState<Suggestion[]>([]);
   const [eta, setEta] = useState<{ km: number; min: number } | null>(null);
-  const [authHeaders, setAuthHeaders] = useState<Record<string, string>>({});
+  const [line, setLine] = useState<[number, number][]>([]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-
-  useEffect(() => {
-    void getToken().then((token) => {
-      if (!token) {
-        setAuthHeaders({});
-        return;
-      }
-      const bearer = `Bearer ${token}`;
-      setAuthHeaders({
-        Authorization: bearer,
-        "X-Rfacto-Authorization": bearer,
-      });
-    });
-  }, []);
 
   useEffect(() => {
     const q = fromQuery.trim();
@@ -83,11 +70,16 @@ export function RouteMapPicker({
   useEffect(() => {
     if (!from || !to) {
       setEta(null);
+      setLine([]);
       onChangeRef.current(null);
       return;
     }
     const fallback = withRouteMetrics({ from, to });
     setEta({ km: fallback.distanceKm ?? 0, min: fallback.durationMin ?? 1 });
+    setLine([
+      [from.lng, from.lat],
+      [to.lng, to.lat],
+    ]);
     onChangeRef.current(fallback);
     const params = new URLSearchParams({
       fromLng: String(from.lng),
@@ -95,17 +87,25 @@ export function RouteMapPicker({
       toLng: String(to.lng),
       toLat: String(to.lat),
     });
-    void api<{ distanceKm?: number; durationMin?: number }>(
-      `/api/maps/directions?${params}`
-    )
+    void api<{
+      distanceKm?: number;
+      durationMin?: number;
+      coordinates?: [number, number][];
+    }>(`/api/maps/directions?${params}`)
       .then((data) => {
         if (!data.distanceKm) return;
+        const coordinates =
+          data.coordinates && data.coordinates.length >= 2
+            ? data.coordinates
+            : undefined;
+        if (coordinates) setLine(coordinates);
         setEta({ km: data.distanceKm, min: data.durationMin ?? 1 });
         onChangeRef.current({
           from,
           to,
           distanceKm: data.distanceKm,
           durationMin: data.durationMin,
+          coordinates,
         });
       })
       .catch(() => {});
@@ -132,11 +132,6 @@ export function RouteMapPicker({
     color: colors.foreground,
     backgroundColor: colors.surface,
   };
-
-  const previewUrl =
-    from && to
-      ? `${getApiUrl()}/api/maps/preview?fromLng=${from.lng}&fromLat=${from.lat}&toLng=${to.lng}&toLat=${to.lat}`
-      : "";
 
   return (
     <View style={{ gap: 10, marginTop: 8 }}>
@@ -216,8 +211,8 @@ export function RouteMapPicker({
       </View>
       <View
         style={{
-          height: 180,
-          borderRadius: 12,
+          height: 280,
+          borderRadius: 14,
           overflow: "hidden",
           backgroundColor: colors.surface,
           borderWidth: 1,
@@ -226,12 +221,8 @@ export function RouteMapPicker({
           justifyContent: "center",
         }}
       >
-        {previewUrl ? (
-          <Image
-            source={{ uri: previewUrl, headers: authHeaders }}
-            style={{ width: "100%", height: "100%" }}
-            resizeMode="cover"
-          />
+        {from && to ? (
+          <InteractiveRouteMap from={from} to={to} coordinates={line} />
         ) : (
           <Text style={{ color: colors.muted, textAlign: "center", padding: 16 }}>
             {t("map_need_both")}
@@ -239,11 +230,22 @@ export function RouteMapPicker({
         )}
       </View>
       {eta ? (
-        <Text style={{ color: colors.muted }}>
-          {t("map_eta")
-            .replace("{km}", String(eta.km))
-            .replace("{min}", String(eta.min))}
-        </Text>
+        <View
+          style={{
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+          }}
+        >
+          <Text style={{ color: colors.foreground, fontWeight: "600" }}>
+            {t("map_eta")
+              .replace("{km}", String(eta.km))
+              .replace("{min}", String(eta.min))}
+          </Text>
+        </View>
       ) : null}
     </View>
   );

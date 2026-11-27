@@ -11,6 +11,8 @@ export type RoutePath = {
   to: RouteStop;
   distanceKm?: number;
   durationMin?: number;
+  /** GeoJSON line [lng, lat][] from Mapbox Directions when available. */
+  coordinates?: [number, number][];
 };
 
 function haversineKm(from: RouteStop, to: RouteStop) {
