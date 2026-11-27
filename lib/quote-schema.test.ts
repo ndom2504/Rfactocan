@@ -29,8 +29,9 @@ describe("POST /api/quote contract", () => {
       DEFAULT_PRICING
     );
     assert.ok(quote);
-    assert.equal(quote!.clientPays, 66.55);
-    assert.equal(quote!.partnerEarns, 60.5);
+    assert.equal(quote!.clientPays, 80.35);
+    assert.equal(quote!.bookingFee, 0);
+    assert.equal(quote!.partnerEarns, 74.73);
   });
 
   it("rejects an incomplete itinerary", () => {

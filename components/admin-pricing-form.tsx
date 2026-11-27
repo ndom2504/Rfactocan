@@ -76,21 +76,21 @@ export function AdminPricingForm() {
           <Input
             type="number"
             step="0.01"
-            value={band[0]?.perKm ?? 0.12}
+            value={band[0]?.perKm ?? 0.13}
             onChange={(e) => setBand(0, Number(e.target.value))}
           />
           <Label>101–250 km</Label>
           <Input
             type="number"
             step="0.01"
-            value={band[1]?.perKm ?? 0.09}
+            value={band[1]?.perKm ?? 0.11}
             onChange={(e) => setBand(1, Number(e.target.value))}
           />
           <Label>Au-delà de 250 km</Label>
           <Input
             type="number"
             step="0.01"
-            value={band[2]?.perKm ?? 0.07}
+            value={band[2]?.perKm ?? 0.09}
             onChange={(e) => setBand(2, Number(e.target.value))}
           />
           <Label>Commission Rfacto (0–1)</Label>
@@ -109,7 +109,7 @@ export function AdminPricingForm() {
               })
             }
           />
-          <Label>Frais de réservation / siège</Label>
+          <Label>Frais de réservation / siège (0 = aucun)</Label>
           <Input
             type="number"
             step="0.01"
@@ -124,6 +124,29 @@ export function AdminPricingForm() {
               })
             }
           />
+          <Label>Plafond net chauffeur / place (CAD, optionnel)</Label>
+          <Input
+            type="number"
+            step="0.01"
+            placeholder="Vide = désactivé — à valider juridiquement"
+            value={config.course.maxDriverEarnsCadPerSeat ?? ""}
+            onChange={(e) =>
+              setConfig({
+                ...config,
+                course: {
+                  ...config.course,
+                  maxDriverEarnsCadPerSeat:
+                    e.target.value.trim() === ""
+                      ? null
+                      : Number(e.target.value),
+                },
+              })
+            }
+          />
+          <p className="text-xs text-[var(--muted)]">
+            Contrôle covoiturage Québec : laisser vide tant qu’un plafond n’a pas
+            été validé. Ne pas inventer un montant légal.
+          </p>
         </div>
         <div className="space-y-2">
           <p className="text-sm font-semibold">Rfacto Colis (base + $ / km)</p>

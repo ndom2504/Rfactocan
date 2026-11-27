@@ -17,11 +17,18 @@ export type ParcelCategory = {
 export type PricingConfig = {
   version: 1;
   course: {
+    /** Bump when the default Course grid changes; merge upgrades older stored JSON. */
+    gridVersion: number;
     bands: CourseBand[];
     partnerShare: number;
     rfactoShare: number;
     bookingFeeCad: number;
     maxSeats: number;
+    /**
+     * Optional per-seat cap on driver net (CAD). Null = disabled.
+     * Must be legally validated before use (Québec cost-sharing vs commercial).
+     */
+    maxDriverEarnsCadPerSeat: number | null;
   };
   parcel: {
     categories: ParcelCategory[];
@@ -39,15 +46,17 @@ export type PricingConfig = {
 export const DEFAULT_PRICING: PricingConfig = {
   version: 1,
   course: {
+    gridVersion: 2,
     bands: [
-      { upToKm: 100, perKm: 0.12 },
-      { upToKm: 250, perKm: 0.09 },
-      { perKm: 0.07 },
+      { upToKm: 100, perKm: 0.13 },
+      { upToKm: 250, perKm: 0.11 },
+      { perKm: 0.09 },
     ],
     partnerShare: 0.93,
     rfactoShare: 0.07,
-    bookingFeeCad: 1.5,
+    bookingFeeCad: 0,
     maxSeats: 8,
+    maxDriverEarnsCadPerSeat: null,
   },
   parcel: {
     categories: [
@@ -132,15 +141,31 @@ export function mergePricingConfig(raw: unknown): PricingConfig {
   const rfactoCourse = num(course.rfactoShare, DEFAULT_PRICING.course.rfactoShare);
   const partnerParcel = num(parcel.partnerShare, DEFAULT_PRICING.parcel.partnerShare);
   const rfactoParcel = num(parcel.rfactoShare, DEFAULT_PRICING.parcel.rfactoShare);
+  const storedGrid = num(course.gridVersion, 0);
+  const upgradeCourseGrid = storedGrid < DEFAULT_PRICING.course.gridVersion;
+  const capRaw = course.maxDriverEarnsCadPerSeat;
+  const cap =
+    capRaw == null || capRaw === ""
+      ? null
+      : Math.max(0, num(capRaw, NaN));
 
   return {
     version: 1,
     course: {
-      bands: bands.length ? bands : DEFAULT_PRICING.course.bands,
+      gridVersion: DEFAULT_PRICING.course.gridVersion,
+      bands: upgradeCourseGrid
+        ? DEFAULT_PRICING.course.bands
+        : bands.length
+          ? bands
+          : DEFAULT_PRICING.course.bands,
       partnerShare: partnerCourse,
       rfactoShare: rfactoCourse,
-      bookingFeeCad: Math.max(0, num(course.bookingFeeCad, DEFAULT_PRICING.course.bookingFeeCad)),
+      bookingFeeCad: upgradeCourseGrid
+        ? DEFAULT_PRICING.course.bookingFeeCad
+        : Math.max(0, num(course.bookingFeeCad, DEFAULT_PRICING.course.bookingFeeCad)),
       maxSeats: Math.min(8, Math.max(1, Math.round(num(course.maxSeats, 8)))),
+      maxDriverEarnsCadPerSeat:
+        cap == null || !Number.isFinite(cap) || cap === 0 ? null : cap,
     },
     parcel: {
       categories: categories.length ? categories : DEFAULT_PRICING.parcel.categories,

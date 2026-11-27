@@ -111,6 +111,44 @@ export function QuoteCard({
         <>
           <p className="text-xs text-[var(--muted)]">{mineLabel}</p>
           <p className="text-2xl font-semibold tracking-tight">{money(mine)}</p>
+          {kind === "course" ? (
+            <ul className="space-y-1 text-sm text-[var(--muted)]">
+              <li>
+                {t("quote_per_seat")}
+                {": "}
+                <strong className="text-[var(--foreground)]">
+                  {money(quote.perSeatClient ?? quote.listedUnitPrice)}
+                </strong>
+              </li>
+              {perspective === "partner" ? (
+                <>
+                  <li>
+                    {t("quote_net_per_seat")}
+                    {": "}
+                    <strong className="text-[var(--foreground)]">
+                      {money(
+                        quote.perSeatPartner ??
+                          quote.partnerEarns / Math.max(1, quote.units)
+                      )}
+                    </strong>
+                  </li>
+                  {(quote.listedSeats ?? quote.units) > 1 ? (
+                    <li>
+                      {t("quote_if_all_booked")}
+                      {": "}
+                      <strong className="text-[var(--foreground)]">
+                        {money(
+                          (quote.perSeatPartner ??
+                            quote.partnerEarns / Math.max(1, quote.units)) *
+                            (quote.listedSeats ?? quote.units)
+                        )}
+                      </strong>
+                    </li>
+                  ) : null}
+                </>
+              ) : null}
+            </ul>
+          ) : null}
           <p className="text-xs text-[var(--muted)]">{t("quote_hint")}</p>
         </>
       )}

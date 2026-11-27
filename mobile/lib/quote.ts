@@ -33,6 +33,10 @@ export type QuoteBreakdown = {
   bookingFee?: number;
   extras?: number;
   category?: string;
+  distanceKm?: number;
+  listedSeats?: number;
+  perSeatClient?: number;
+  perSeatPartner?: number;
 };
 
 const MARKER = "[[RFACTO_QUOTE]]";

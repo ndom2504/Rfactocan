@@ -40,7 +40,11 @@ export function quoteWithConfig(
       currency
     );
     const clientPays = roundFare(contribution + bookingFee, currency);
-    const listedUnitPrice = roundFare(contribution / raw.seats, currency);
+    const listedUnitPrice = roundFare(toLocal(raw.perSeatClientCad, currency), currency);
+    const perSeatPartner = roundFare(
+      toLocal(raw.perSeatPartnerCad, currency),
+      currency
+    );
     return {
       currency,
       clientPays,
@@ -54,6 +58,10 @@ export function quoteWithConfig(
       bookingFee,
       extras: 0,
       category: "seat",
+      distanceKm: input.distanceKm,
+      listedSeats: raw.listedSeats,
+      perSeatClient: listedUnitPrice,
+      perSeatPartner,
     };
   }
 

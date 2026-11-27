@@ -120,6 +120,26 @@ export function QuoteCard({
           >
             {money(mine, quote.currency)}
           </Text>
+          {kind === "course" ? (
+            <>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>
+                {t("quote_per_seat")}
+                {": "}
+                {money(quote.perSeatClient ?? quote.listedUnitPrice, quote.currency)}
+              </Text>
+              {perspective === "partner" ? (
+                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                  {t("quote_net_per_seat")}
+                  {": "}
+                  {money(
+                    quote.perSeatPartner ??
+                      quote.partnerEarns / Math.max(1, quote.units),
+                    quote.currency
+                  )}
+                </Text>
+              ) : null}
+            </>
+          ) : null}
           <Text style={{ color: colors.muted, fontSize: 12 }}>
             {t("quote_hint")}
           </Text>
