@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { CorridorFields, DateField } from "@/components/corridor-fields";
+import { DateField } from "@/components/corridor-fields";
 import { TransportFields } from "@/components/transport-fields";
 import { CountryCodeSelect } from "@/components/country-select";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,8 @@ import { SHOP_CATEGORIES } from "@/lib/shops-catalog";
 import type { TransportMode } from "@/lib/transport";
 import { getCities } from "@/lib/corridors";
 import { encodeLyftText } from "@/lib/lyft";
+import { RouteMapPicker } from "@/components/route-map-picker";
+import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
 
 const SERVICE_NEED_CATEGORIES = SERVICE_CATALOG.filter((c) => !c.isParcel);
 
@@ -70,9 +72,8 @@ function NewRequestForm() {
     params.get("intent") === "recevoir" ? "recevoir" : "envoyer"
   );
   const isRide = params.get("intent") === "course";
-  const [transportMode, setTransportMode] = useState<TransportMode>(
-    isRide ? "ROAD" : "AIR"
-  );
+  const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
+  const [route, setRoute] = useState<RoutePath | null>(null);
   const [serviceCategory, setServiceCategory] = useState<string>(
     SERVICE_NEED_CATEGORIES[0]?.id ?? "hebergement"
   );
@@ -209,14 +210,23 @@ function NewRequestForm() {
     let payload: Record<string, unknown>;
 
     if (needType === "PARCEL") {
-      const description = encodeLyftText(String(fd.get("description") || ""), {
-        kind: isRide ? "course" : "colis",
-        role: isRide
-          ? "passenger"
-          : orderIntent === "recevoir"
-            ? "receive"
-            : "send",
-      });
+      if (!route) {
+        setLoading(false);
+        setError(t("map_need_route"));
+        return;
+      }
+      const description =
+        encodeNotesWithRoute(
+          encodeLyftText(String(fd.get("description") || ""), {
+            kind: isRide ? "course" : "colis",
+            role: isRide
+              ? "passenger"
+              : orderIntent === "recevoir"
+                ? "receive"
+                : "send",
+          }),
+          route
+        ) ?? "";
       payload = {
         needType: "PARCEL",
         orderSide: isRide
@@ -224,10 +234,10 @@ function NewRequestForm() {
           : orderIntent === "recevoir"
             ? "receive"
             : "send",
-        fromCountry: String(fd.get("fromCountry")),
-        fromCity: String(fd.get("fromCity")),
-        toCountry: String(fd.get("toCountry")),
-        toCity: String(fd.get("toCity")),
+        fromCountry: route.from.country,
+        fromCity: route.from.city,
+        toCountry: route.to.country,
+        toCity: route.to.city,
         weightKg: Number(fd.get("weightKg")),
         description,
         urgency: String(fd.get("urgency")),
@@ -365,12 +375,22 @@ function NewRequestForm() {
               </p>
             </div>
             ) : null}
+            <input type="hidden" name="transportMode" value={isRide ? "ROAD" : transportMode} />
+            {isRide ? null : (
             <TransportFields
               transportMode={transportMode}
               onModeChange={setTransportMode}
               showCarrierDetails={false}
             />
-            <CorridorFields />
+            )}
+            <RouteMapPicker
+              onChange={setRoute}
+              pickupLabel={
+                orderIntent === "recevoir" && !isRide
+                  ? t("map_dropoff")
+                  : t("map_pickup")
+              }
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="weightKg">

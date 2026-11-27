@@ -568,6 +568,14 @@ const dict = {
     new_request_course_title: "Annoncer une course (passager)",
     new_request_course_subtitle:
       "Indiquez d’où vous partez et où vous allez. Les chauffeurs voient votre lyft dans la communauté.",
+    map_pickup: "Adresse de départ",
+    map_dropoff: "Adresse d’arrivée",
+    map_pickup_ph: "Numéro, rue, ville…",
+    map_dropoff_ph: "Adresse exacte d’arrivée",
+    map_need_both: "Choisissez le départ et l’arrivée pour tracer le trajet.",
+    map_eta: "{km} km · environ {min} min en voiture",
+    map_unavailable: "Carte indisponible. Vérifiez le jeton Mapbox.",
+    map_need_route: "Indiquez les adresses exactes de départ et d’arrivée.",
     publish_intent_product: "Produit",
     listing_hint:
       "La photo et les informations sont publiées dans la communauté. Le contact se fait directement, sans paiement intégré.",
@@ -2412,6 +2420,14 @@ const dict = {
     new_request_course_title: "Announce a ride (passenger)",
     new_request_course_subtitle:
       "Say where you start and where you go. Drivers see your lyft in the community.",
+    map_pickup: "Pickup address",
+    map_dropoff: "Drop-off address",
+    map_pickup_ph: "Number, street, city…",
+    map_dropoff_ph: "Exact drop-off address",
+    map_need_both: "Choose pickup and drop-off to draw the route.",
+    map_eta: "{km} km · about {min} min by car",
+    map_unavailable: "Map unavailable. Check the Mapbox token.",
+    map_need_route: "Enter exact pickup and drop-off addresses.",
     publish_intent_product: "Product",
     listing_hint:
       "The photo and details are published in the community. Contact is direct, with no built-in payment.",

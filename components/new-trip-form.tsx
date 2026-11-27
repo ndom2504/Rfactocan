@@ -24,6 +24,8 @@ import {
 } from "@/lib/user-intent";
 import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle-notes";
 import { encodeLyftText } from "@/lib/lyft";
+import { RouteMapPicker } from "@/components/route-map-picker";
+import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
 
 export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}) {
   const router = useRouter();
@@ -39,9 +41,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [currency, setCurrency] = useState<MoneyCurrency>(() =>
     resolveCheckoutCurrency("CA", "FR")
   );
-  const [transportMode, setTransportMode] = useState<TransportMode>(
-    isRide ? "ROAD" : "AIR"
-  );
+  const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
   const [carrierType, setCarrierType] = useState<CarrierType>("particulier");
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [vehicleLicense, setVehicleLicense] = useState("");
@@ -50,6 +50,8 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [companyMatricule, setCompanyMatricule] = useState("");
   const [companyInsurance, setCompanyInsurance] = useState("");
   const [companyBase, setCompanyBase] = useState("");
+  const [route, setRoute] = useState<RoutePath | null>(null);
+  const useExactRoute = isRide || transportMode === "ROAD";
 
   const needsVehicle =
     carrierType === "particulier" && transportMode === "ROAD";
@@ -88,10 +90,22 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
     const departTime = String(fd.get("departTime") || "").trim();
     const arriveDate = String(fd.get("arriveDate") || "").trim();
     const arriveTime = String(fd.get("arriveTime") || "").trim();
-    const fromCountryValue = String(fd.get("fromCountry") || "").trim();
-    const toCountryValue = String(fd.get("toCountry") || "").trim();
-    const fromCity = String(fd.get("fromCity") || "").trim();
-    const toCity = String(fd.get("toCity") || "").trim();
+    const fromCountryValue = (
+      useExactRoute ? route?.from.country : String(fd.get("fromCountry") || "")
+    )
+      .trim()
+      .toUpperCase();
+    const toCountryValue = (
+      useExactRoute ? route?.to.country : String(fd.get("toCountry") || "")
+    )
+      .trim()
+      .toUpperCase();
+    const fromCity = (
+      useExactRoute ? route?.from.city : String(fd.get("fromCity") || "")
+    ).trim();
+    const toCity = (
+      useExactRoute ? route?.to.city : String(fd.get("toCity") || "")
+    ).trim();
     const weightKg = Number(fd.get("weightKg"));
     const pricePerKgCad = Number(fd.get("pricePerKgCad"));
     const acceptedGoods = String(fd.get("acceptedGoods") || "").trim();
@@ -103,6 +117,11 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       String(fd.get("currency") || currency || "").trim() ||
       resolveCheckoutCurrency(fromCountryValue, toCountryValue);
 
+    if (useExactRoute && !route) {
+      setLoading(false);
+      setError(t("map_need_route"));
+      return;
+    }
     if (!fromCountryValue || !toCountryValue) {
       setLoading(false);
       setError("Sélectionnez les pays de départ et d'arrivée.");
@@ -215,6 +234,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       kind: isRide ? "course" : "colis",
       role: isRide ? "driver" : "carry",
     });
+    notes = encodeNotesWithRoute(notes, useExactRoute ? route : null);
 
     const payload = {
       fromCountry: fromCountryValue,
@@ -282,6 +302,9 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
           <p className="text-xs text-[var(--muted)]">{t("carrier_hint")}</p>
         </div>
 
+        {isRide ? (
+          <input type="hidden" name="transportMode" value="ROAD" />
+        ) : (
         <TransportFields
           fromCountry={fromCountry}
           toCountry={toCountry}
@@ -289,6 +312,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
           onModeChange={setTransportMode}
           showCarrierDetails={false}
         />
+        )}
 
         {needsVehicle && (
           <fieldset className="space-y-3 rounded-lg border border-[var(--border)] p-4">
@@ -404,10 +428,14 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
           </fieldset>
         )}
 
+        {useExactRoute ? (
+          <RouteMapPicker onChange={setRoute} />
+        ) : (
         <CorridorFields
           onFromCountryChange={setFromCountry}
           onToCountryChange={setToCountry}
         />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <DateField
             name="departDate"
