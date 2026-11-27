@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CorridorFields, DateField, combineDateAndTime } from "@/components/corridor-fields";
 import { TransportFields } from "@/components/transport-fields";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,9 @@ import {
   withRouteMetrics,
   type RoutePath,
 } from "@/lib/route-geo";
-import {
-  computeQuote,
-  encodeNotesWithQuote,
-} from "@/lib/quote";
+import { encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
+import { useServerQuote } from "@/components/use-server-quote";
 
 export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}) {
   const router = useRouter();
@@ -68,28 +66,22 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
     (opt) => opt.code
   );
-  const quote = useMemo(() => {
-    if (!route) return null;
-    const measured = withRouteMetrics(route);
-    return computeQuote({
-      kind: isRide ? "course" : "colis",
-      carrierType,
-      transportType,
-      fromCountry: measured.from.country,
-      toCountry: measured.to.country,
-      currency,
-      distanceKm: measured.distanceKm ?? 0,
-      durationMin: measured.durationMin ?? 1,
-      units: Number(units.replace(",", ".")) || 1,
-    });
-  }, [
-    route,
-    isRide,
-    carrierType,
-    transportType,
-    currency,
-    units,
-  ]);
+  const measured = route ? withRouteMetrics(route) : null;
+  const quote = useServerQuote(
+    measured
+      ? {
+          kind: isRide ? "course" : "colis",
+          carrierType,
+          transportType,
+          fromCountry: measured.from.country,
+          toCountry: measured.to.country,
+          currency,
+          distanceKm: measured.distanceKm ?? 0,
+          durationMin: measured.durationMin ?? 1,
+          units: Number(units.replace(",", ".")) || 1,
+        }
+      : null
+  );
 
   const needsVehicle =
     carrierType === "particulier" && transportMode === "ROAD";

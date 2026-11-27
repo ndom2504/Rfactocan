@@ -50,14 +50,16 @@ type Booking = {
   paymentExpiresAt?: string | null;
   cancelledReason?: string | null;
   offeredPricePerKg?: number | null;
+  isSeat?: boolean;
+  seatsCount?: number;
   payment?: Payment | null;
   request: {
     fromCity: string;
     toCity: string;
     weightKg: number;
-    description: string;
+    description?: string;
     photos: string[];
-  };
+  } | null;
   trip: {
     id: string;
     userId: string;
@@ -293,10 +295,10 @@ export default function BookingDetailPage({
       <div className="space-y-4">
         <Card>
           <CardTitle>
-            {booking.request.fromCity} → {booking.request.toCity}
+            {booking.request?.fromCity} → {booking.request?.toCity}
           </CardTitle>
           <CardDescription>
-            {formatKg(booking.request.weightKg)} · {t("departure_date")}{" "}
+            {formatKg(booking.request?.weightKg ?? booking.seatsCount ?? 1)} · {t("departure_date")}{" "}
             {formatDate(booking.trip.departAt)}
           </CardDescription>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -313,7 +315,9 @@ export default function BookingDetailPage({
               </Badge>
             )}
           </div>
+          {booking.request?.description ? (
           <p className="mt-4 text-sm">{booking.request.description}</p>
+          ) : null}
           <p className="mt-3 text-sm text-[var(--muted)]">
             {t("sender")} : {booking.sender.displayName}
             <br />

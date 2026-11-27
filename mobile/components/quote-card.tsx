@@ -77,11 +77,25 @@ export function QuoteCard({
       </Text>
       {admin ? (
         <>
+          {quote.contribution != null ? (
+            <Text style={{ color: colors.muted }}>
+              {t("quote_contribution")}
+              {": "}
+              {money(quote.contribution, quote.currency)}
+            </Text>
+          ) : null}
           <Text style={{ color: colors.muted }}>
             {t("quote_client_pays")}
             {": "}
             {money(quote.clientPays, quote.currency)}
           </Text>
+          {(quote.bookingFee ?? 0) > 0 ? (
+            <Text style={{ color: colors.muted }}>
+              {t("quote_booking_fee")}
+              {": "}
+              {money(quote.bookingFee ?? 0, quote.currency)}
+            </Text>
+          ) : null}
           <Text style={{ color: colors.muted }}>
             {kind === "course"
               ? t("quote_you_earn_driver")

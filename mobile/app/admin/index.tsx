@@ -767,7 +767,8 @@ export default function AdminScreen() {
               {row.openedBy.displayName} → {row.againstUser.displayName}
             </Muted>
             <Muted>
-              {row.booking.request.fromCity} → {row.booking.request.toCity}
+              {row.booking.request?.fromCity ?? row.booking.trip?.fromCity} →{" "}
+              {row.booking.request?.toCity ?? row.booking.trip?.toCity}
             </Muted>
             {row.details ? <Muted>{row.details}</Muted> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>

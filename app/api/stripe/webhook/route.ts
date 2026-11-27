@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { markShopOrderPaid } from "@/lib/shop-payments";
 import { markServicePaymentPaid } from "@/lib/service-payments";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
+import { bookingLane } from "@/lib/booking-lane";
 
 export const runtime = "nodejs";
 
@@ -78,7 +79,7 @@ async function handlePaymentIntent(
     }
 
     // Another booking already won this request
-    if (booking.request.status === "MATCHED" && booking.status !== "ACCEPTED") {
+    if (booking.request?.status === "MATCHED" && booking.status !== "ACCEPTED") {
       await prisma.payment.update({
         where: { id: payment.id },
         data: { status: "CANCELLED", stripePaymentIntentId: pi.id },
@@ -104,10 +105,12 @@ async function handlePaymentIntent(
         where: { id: bookingId },
         data: { status: "ACCEPTED" },
       });
-      await tx.parcelRequest.update({
-        where: { id: booking.requestId },
-        data: { status: "MATCHED" },
-      });
+      if (booking.requestId) {
+        await tx.parcelRequest.update({
+          where: { id: booking.requestId },
+          data: { status: "MATCHED" },
+        });
+      }
       await recordBookingEvent(tx, {
         bookingId,
         type: "STATUS",
@@ -118,14 +121,16 @@ async function handlePaymentIntent(
     });
 
     // Cancel rival offers on the same request (first-pay-wins)
-    await markRequestMatchedOnPayment(booking.requestId, bookingId);
+    if (booking.requestId) {
+      await markRequestMatchedOnPayment(booking.requestId, bookingId);
+    }
 
     if (booking) {
       const amountLabel = formatMoneyFromCents(
         payment.amountCadCents,
         payment.currency || "CAD"
       );
-      const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+      const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
       void emailPaymentAuthorized({
         senderEmail: booking.sender.email,
         travelerEmail: booking.trip.user.email,

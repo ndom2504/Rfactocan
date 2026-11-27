@@ -1,3 +1,4 @@
+import { bookingLane } from "@/lib/booking-lane";
 import { getPaymentProvider } from "@/lib/payments/provider";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -48,7 +49,16 @@ export async function expireBookingPayment(
     include: {
       request: true,
       payment: true,
-      trip: { select: { userId: true } },
+      trip: {
+        select: {
+          userId: true,
+          fromCity: true,
+          toCity: true,
+          fromCountry: true,
+          toCountry: true,
+          weightKg: true,
+        },
+      },
     },
   });
   if (!booking) return null;
@@ -93,7 +103,7 @@ export async function expireBookingPayment(
     return result;
   });
 
-  const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+  const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
   const reasonLabel =
     reason === "PAYMENT_TIMEOUT"
       ? "Délai de paiement de 24h dépassé"
@@ -134,7 +144,16 @@ export async function deletePendingBookingOffer(
     include: {
       request: { select: { fromCity: true, toCity: true } },
       payment: true,
-      trip: { select: { userId: true } },
+      trip: {
+        select: {
+          userId: true,
+          fromCity: true,
+          toCity: true,
+          fromCountry: true,
+          toCountry: true,
+          weightKg: true,
+        },
+      },
     },
   });
   if (!booking) return null;
@@ -150,7 +169,7 @@ export async function deletePendingBookingOffer(
     }
   }
 
-  const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+  const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
 
   await prisma.booking.delete({ where: { id: bookingId } });
 

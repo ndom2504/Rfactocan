@@ -33,6 +33,13 @@ import {
   type QuoteBreakdown,
 } from "@/lib/quote";
 import { lyftCardBody, publicListingNotes } from "@/lib/encoded-notes";
+import {
+  buildTripListing,
+  listingGuests,
+  LISTING_CONFIRMED,
+  LISTING_PENDING,
+  type ListingCard,
+} from "@/lib/listing-card";
 
 function fareLineForViewer(
   fare: QuoteBreakdown | null,
@@ -105,6 +112,7 @@ type FeedItem = {
   isOwner: boolean;
   viewCount: number;
   commentCount: number;
+  listing?: ListingCard | null;
 };
 
 function serializePost(post: {
@@ -315,24 +323,72 @@ export async function GET(request: Request) {
     }),
     prisma.trip.findMany({
       where: {
-        status: "OPEN",
+        status: { in: ["OPEN", "FULL"] },
+        archivedAt: null,
         OR: [
           { arriveAt: { gte: startOfTodayUtc() } },
           { departAt: { gte: startOfTodayUtc() } },
           { createdAt: { gte: new Date(Date.now() - 14 * 86400000) } },
         ],
       },
-      include: { user: { select: AUTHOR_SELECT } },
+      include: {
+        user: { select: AUTHOR_SELECT },
+        bookings: {
+          where: {
+            status: {
+              in: [...LISTING_CONFIRMED, ...LISTING_PENDING],
+            },
+          },
+          select: {
+            status: true,
+            sender: {
+              select: { id: true, displayName: true, avatarUrl: true },
+            },
+            trip: {
+              select: {
+                user: {
+                  select: { id: true, displayName: true, avatarUrl: true },
+                },
+              },
+            },
+          },
+          take: 24,
+        },
+      },
       orderBy: { createdAt: "desc" },
       take: 80,
     }),
     prisma.parcelRequest.findMany({
       where: {
         status: "OPEN",
+        archivedAt: null,
         needType: "PARCEL",
         AND: [openRequestDateWhere()],
       },
-      include: { user: { select: AUTHOR_SELECT } },
+      include: {
+        user: { select: AUTHOR_SELECT },
+        bookings: {
+          where: {
+            status: {
+              in: [...LISTING_CONFIRMED, ...LISTING_PENDING],
+            },
+          },
+          select: {
+            status: true,
+            sender: {
+              select: { id: true, displayName: true, avatarUrl: true },
+            },
+            trip: {
+              select: {
+                user: {
+                  select: { id: true, displayName: true, avatarUrl: true },
+                },
+              },
+            },
+          },
+          take: 24,
+        },
+      },
       orderBy: { createdAt: "desc" },
       take: 40,
     }),
@@ -385,6 +441,25 @@ export async function GET(request: Request) {
       isOwner: trip.userId === session.id,
       viewCount: 0,
       commentCount: 0,
+      listing: buildTripListing({
+        id: trip.id,
+        kind: meta.kind,
+        weightKg: trip.weightKg,
+        departAt: trip.departAt,
+        distanceKm: route?.distanceKm ?? null,
+        durationMin: route?.durationMin ?? null,
+        priceLabel: fareLineForViewer(fare, {
+          isAdmin: session.role === "ADMIN",
+          perspective: trip.userId === session.id ? "partner" : "client",
+        }),
+        guests: listingGuests(
+          trip.bookings.map((row) => ({
+            status: row.status,
+            person: row.sender,
+          })),
+          toReadableMediaUrl
+        ),
+      }),
     });
   }
 
@@ -446,6 +521,26 @@ export async function GET(request: Request) {
       source: "parcel",
       author: toFeedAuthor(parcel.user, parcel.fromCountry),
       isOwner: parcel.userId === session.id,
+      listing: buildTripListing({
+        id: parcel.id,
+        resource: "parcel",
+        kind: meta.kind,
+        weightKg: parcel.weightKg,
+        departAt: parcel.desiredDate ?? parcel.createdAt,
+        distanceKm: route?.distanceKm ?? null,
+        durationMin: route?.durationMin ?? null,
+        priceLabel: fareLineForViewer(fare, {
+          isAdmin: session.role === "ADMIN",
+          perspective: parcel.userId === session.id ? "client" : "partner",
+        }),
+        guests: listingGuests(
+          parcel.bookings.map((row) => ({
+            status: row.status,
+            person: row.trip.user,
+          })),
+          toReadableMediaUrl
+        ),
+      }),
       viewCount: 0,
       commentCount: 0,
     });

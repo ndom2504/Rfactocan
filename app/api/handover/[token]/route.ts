@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
+import { bookingLane } from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -48,9 +49,9 @@ export async function GET(_request: Request, { params }: Params) {
     booking: {
       id: booking.id,
       status: booking.status,
-      fromCity: booking.request.fromCity,
-      toCity: booking.request.toCity,
-      weightKg: booking.request.weightKg,
+      fromCity: bookingLane(booking).fromCity,
+      toCity: bookingLane(booking).toCity,
+      weightKg: bookingLane(booking).weightKg,
       senderName: booking.sender.displayName,
       travelerName: booking.trip.user.displayName,
       expiresAt: booking.handoverExpiresAt,
@@ -71,8 +72,17 @@ export async function POST(_request: Request, { params }: Params) {
   const booking = await prisma.booking.findFirst({
     where: { handoverToken: token },
     include: {
-      trip: { select: { userId: true } },
-      request: { select: { fromCity: true, toCity: true } },
+      trip: {
+        select: {
+          userId: true,
+          fromCity: true,
+          toCity: true,
+          fromCountry: true,
+          toCountry: true,
+          weightKg: true,
+        },
+      },
+      request: { select: { fromCity: true, toCity: true, weightKg: true } },
     },
   });
 
@@ -123,7 +133,7 @@ export async function POST(_request: Request, { params }: Params) {
     return result;
   });
 
-  const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+  const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
   notifyUserBackground({
     userId: booking.senderId,
     type: "handed_over",

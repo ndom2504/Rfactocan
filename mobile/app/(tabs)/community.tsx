@@ -38,6 +38,7 @@ import { showIdentityVerified } from "@/lib/kyc";
 import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
+import { ListingAvatars, ListingFacts } from "@/components/listing-meta";
 
 function firstPathId(href: string, prefix: string) {
   if (!href.startsWith(prefix)) return "";
@@ -466,6 +467,14 @@ export default function CommunityScreen() {
       url = `/api/shops/products/${item.id.slice("shop-product:".length)}`;
     } else if (isNativeCommunityPostId(item.id)) {
       url = `/api/community/posts/${item.id}`;
+    } else if (item.listing?.resource === "trip") {
+      url = `/api/trips/${item.listing.resourceId}`;
+    } else if (item.listing?.resource === "parcel") {
+      url = `/api/requests/${item.listing.resourceId}`;
+    } else if (item.id.startsWith("trip:")) {
+      url = `/api/trips/${item.id.slice(5)}`;
+    } else if (item.id.startsWith("parcel:")) {
+      url = `/api/requests/${item.id.slice(7)}`;
     }
     if (!url) return;
     await api(url, { method: "DELETE" });
@@ -478,11 +487,13 @@ export default function CommunityScreen() {
     );
     const isOwnerNative =
       Boolean(item.isOwner) && isNativeCommunityPostId(item.id);
+    const listingOwner = Boolean(item.isOwner && item.listing);
     const canDelete =
       Boolean(item.isOwner) &&
       (isNativeCommunityPostId(item.id) ||
         item.id.startsWith("svc:") ||
-        item.id.startsWith("shop-product:"));
+        item.id.startsWith("shop-product:") ||
+        listingOwner);
     const buttons: {
       text: string;
       style?: "cancel" | "destructive" | "default";
@@ -503,6 +514,40 @@ export default function CommunityScreen() {
       buttons.push({
         text: t("community_edit"),
         onPress: () => router.push(`/community/${item.id}` as Href),
+      });
+    }
+    if (listingOwner) {
+      buttons.push({
+        text: t("listing_edit"),
+        onPress: () => openListing(item),
+      });
+      buttons.push({
+        text: t("listing_see_bookings"),
+        onPress: () => router.push("/(tabs)/bookings" as Href),
+      });
+      buttons.push({
+        text: t("listing_cancel"),
+        onPress: () => {
+          Alert.alert(t("listing_cancel"), t("listing_cancel_confirm"), [
+            { text: t("cancel"), style: "cancel" },
+            {
+              text: t("listing_cancel"),
+              style: "destructive",
+              onPress: () =>
+                void runExclusive(`${item.id}:cancel`, async () => {
+                  const path =
+                    item.listing?.resource === "parcel"
+                      ? `/api/requests/${item.listing.resourceId}`
+                      : `/api/trips/${item.listing?.resourceId}`;
+                  await api(path, {
+                    method: "PATCH",
+                    body: JSON.stringify({ status: "CANCELLED" }),
+                  });
+                  setPosts((prev) => prev.filter((p) => p.id !== item.id));
+                }),
+            },
+          ]);
+        },
       });
     }
     if (!item.isOwner) {
@@ -537,13 +582,18 @@ export default function CommunityScreen() {
     }
     if (canDelete) {
       buttons.push({
-        text: t("community_delete"),
+        text: listingOwner ? t("listing_delete") : t("community_delete"),
         style: "destructive",
         onPress: () => {
-          Alert.alert(t("community_delete"), t("community_delete_confirm"), [
+          Alert.alert(
+            listingOwner ? t("listing_delete") : t("community_delete"),
+            listingOwner
+              ? t("listing_delete_confirm")
+              : t("community_delete_confirm"),
+            [
             { text: t("cancel"), style: "cancel" },
             {
-              text: t("community_delete"),
+              text: listingOwner ? t("listing_delete") : t("community_delete"),
               style: "destructive",
               onPress: () =>
                 void runExclusive(`${item.id}:delete`, () => deletePost(item)),
@@ -836,11 +886,18 @@ export default function CommunityScreen() {
                 </Pressable>
               ) : null}
 
+              {lyft && item.listing ? (
+                <ListingFacts listing={item.listing} />
+              ) : null}
+
               {lyft
                 ? photos.map((photo) => (
                     <FeedImage key={photo.url} url={mediaUrl(photo.url)} />
                   ))
                 : null}
+              {lyft && item.listing ? (
+                <ListingAvatars guests={item.listing.guests ?? []} />
+              ) : null}
 
               {!profile && item.body ? (
                 <Text

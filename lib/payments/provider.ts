@@ -27,6 +27,7 @@ export type PaymentProvider = {
   ) => Promise<{ checkoutUrl: string; paymentId: string }>;
   captureAndTransfer: (bookingId: string) => Promise<void>;
   cancelAuthorization: (bookingId: string) => Promise<void>;
+  refundIfCaptured: (bookingId: string) => Promise<boolean>;
 };
 
 async function resolveFeeBps(
@@ -279,6 +280,28 @@ export const stripePaymentProvider: PaymentProvider = {
       where: { id: payment.id },
       data: { status: "CANCELLED" satisfies PaymentStatus },
     });
+  },
+
+  async refundIfCaptured(bookingId) {
+    if (!isStripeConfigured()) return false;
+    const payment = await prisma.payment.findUnique({
+      where: { bookingId },
+    });
+    if (
+      !payment?.stripePaymentIntentId ||
+      payment.status !== "CAPTURED"
+    ) {
+      return false;
+    }
+    const stripe = getStripe();
+    await stripe.refunds.create({
+      payment_intent: payment.stripePaymentIntentId,
+    });
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { status: "REFUNDED" satisfies PaymentStatus },
+    });
+    return true;
   },
 };
 

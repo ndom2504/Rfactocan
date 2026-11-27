@@ -11,6 +11,7 @@ import {
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
+import { bookingLane } from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -18,7 +19,16 @@ async function loadPartyBooking(id: string, userId: string, isAdmin: boolean) {
   const booking = await prisma.booking.findUnique({
     where: { id },
     include: {
-      trip: { select: { userId: true } },
+      trip: {
+        select: {
+          userId: true,
+          fromCity: true,
+          toCity: true,
+          fromCountry: true,
+          toCountry: true,
+          weightKg: true,
+        },
+      },
       request: { select: { fromCity: true, toCity: true } },
       sender: { select: { displayName: true } },
     },
@@ -146,7 +156,7 @@ export async function POST(request: Request, { params }: Params) {
       });
 
       const otherId = isSender ? booking.trip.userId : booking.senderId;
-      const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+      const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
       notifyUserBackground({
         userId: otherId,
         type: "handover_qr",
@@ -211,7 +221,7 @@ export async function POST(request: Request, { params }: Params) {
       return result;
     });
 
-    const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+    const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
     notifyUserBackground({
       userId: booking.senderId,
       type: "handed_over",

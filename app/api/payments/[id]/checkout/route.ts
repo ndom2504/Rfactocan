@@ -6,6 +6,7 @@ import { effectivePricePerKg } from "@/lib/negotiation";
 import { prisma } from "@/lib/prisma";
 import { isStripeConfigured } from "@/lib/stripe";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
+import { bookingLane } from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -53,7 +54,7 @@ export async function POST(_request: Request, { params }: Params) {
       { status: 400 }
     );
   }
-  if (booking.request.status === "MATCHED") {
+  if (booking.request?.status === "MATCHED") {
     return NextResponse.json(
       {
         error:
@@ -115,16 +116,17 @@ export async function POST(_request: Request, { params }: Params) {
     const preferredCurrency = payer?.preferredCurrency || "CAD";
 
     const provider = getPaymentProvider();
+    const lane = bookingLane(booking);
     const result = await provider.createAuthorization({
       bookingId: booking.id,
-      weightKg: booking.request.weightKg,
+      weightKg: lane.weightKg,
       pricePerKgCad: effectivePricePerKg(booking),
       tripCurrency: booking.trip.currency,
       senderEmail: payer?.email ?? booking.sender.email,
       senderId: booking.senderId,
       travelerConnectAccountId: traveler.stripeConnectAccountId,
-      fromCountry: booking.request.fromCountry,
-      toCountry: booking.request.toCountry,
+      fromCountry: lane.fromCountry,
+      toCountry: lane.toCountry,
       preferredCurrency,
     });
 

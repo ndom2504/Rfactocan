@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { offeredSeats, SEAT_HOLDING_STATUSES } from "@/lib/booking-lane";
+import { lyftFromTripNotes } from "@/lib/lyft";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
@@ -68,10 +70,31 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   const { _count, ...rest } = trip;
+  const meta = lyftFromTripNotes(trip.notes);
+  let seatsOffered: number | null = null;
+  let seatsTaken = 0;
+  let seatsRemaining: number | null = null;
+  if (meta.kind === "course") {
+    seatsOffered = offeredSeats(trip.weightKg);
+    const held = await prisma.booking.aggregate({
+      where: {
+        tripId: id,
+        requestId: null,
+        status: { in: [...SEAT_HOLDING_STATUSES] },
+      },
+      _sum: { seatsCount: true },
+    });
+    seatsTaken = held._sum.seatsCount ?? 0;
+    seatsRemaining = Math.max(0, seatsOffered - seatsTaken);
+  }
   return NextResponse.json({
     trip: {
       ...rest,
       discussionCount: _count.bookings,
+      lyftKind: meta.kind,
+      seatsOffered,
+      seatsTaken,
+      seatsRemaining,
     },
   });
 }
@@ -196,7 +219,7 @@ export async function DELETE(_request: Request, { params }: Params) {
 
   await prisma.trip.update({
     where: { id },
-    data: { status: "CANCELLED" },
+    data: { status: "CANCELLED", archivedAt: new Date() },
   });
   return NextResponse.json({ ok: true });
 }

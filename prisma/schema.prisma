@@ -417,6 +417,7 @@ model Trip {
   fromAirportCode String?
   toAirportCode   String?
   status          TripStatus    @default(OPEN)
+  archivedAt      DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -466,6 +467,7 @@ model ParcelRequest {
   transportMode   TransportMode?
   transportType   String?
   status          RequestStatus  @default(OPEN)
+  archivedAt      DateTime?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -728,12 +730,17 @@ model ShopOrder {
 
 model Booking {
   id                  String        @id @default(cuid())
-  requestId           String
+  /// Null = Course seat booking (no parcel request).
+  requestId           String?
   tripId              String
   senderId            String
   /// Who started the mise en relation: SENDER (propose) or TRAVELER (apply)
   proposedBy          String        @default("SENDER")
   status              BookingStatus @default(PROPOSED)
+  /// Seats taken on a Course trip. Parcel bookings stay 1.
+  seatsCount          Int           @default(1)
+  /// Frozen quote JSON at booking time. Older rows stay null.
+  fareSnapshotJson    String?
   goodsCertified      Boolean       @default(false)
   customsAcknowledged Boolean       @default(false)
   /// Sender counter-offer (per kg, same currency as trip). Used when trip.priceNegotiable.
@@ -749,7 +756,7 @@ model Booking {
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
-  request   ParcelRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  request   ParcelRequest?    @relation(fields: [requestId], references: [id], onDelete: Cascade)
   trip      Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
   sender    User              @relation("BookingSender", fields: [senderId], references: [id], onDelete: Cascade)
   messages  Message[]

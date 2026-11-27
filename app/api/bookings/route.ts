@@ -10,6 +10,7 @@ import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { isStripeConfigured } from "@/lib/stripe";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
+import { parseQuoteFromText } from "@/lib/quote";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
 
 const createSchema = z.object({
@@ -188,6 +189,8 @@ export async function POST(request: Request) {
       }
     }
 
+    const fare =
+      parseQuoteFromText(trip.notes) ?? parseQuoteFromText(parcel.description);
     const booking = await prisma.$transaction(async (tx) => {
       const created = await tx.booking.create({
         data: {
@@ -196,6 +199,8 @@ export async function POST(request: Request) {
           senderId: parcel.userId,
           proposedBy,
           status: "PROPOSED",
+          seatsCount: 1,
+          fareSnapshotJson: fare ? JSON.stringify(fare) : null,
           ...(proposedBy === "TRAVELER"
             ? { goodsCertified: true, customsAcknowledged: true }
             : {}),

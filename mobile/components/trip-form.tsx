@@ -39,8 +39,9 @@ import {
   withRouteMetrics,
   type RoutePath,
 } from "@/lib/route-geo";
-import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
+import { encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
+import { useServerQuote } from "@/lib/use-server-quote";
 
 export type TripFormPayload = {
   fromCountry: string;
@@ -224,28 +225,22 @@ export function TripForm({
   const needsCommercial = carrierType === "commercial";
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const maxKg = maxWeightForMode(transportMode);
-  const quote = useMemo(() => {
-    if (!route) return null;
-    const measured = withRouteMetrics(route);
-    return computeQuote({
-      kind: isRide ? "course" : "colis",
-      carrierType,
-      transportType,
-      fromCountry: measured.from.country,
-      toCountry: measured.to.country,
-      currency,
-      distanceKm: measured.distanceKm ?? 0,
-      durationMin: measured.durationMin ?? 1,
-      units: Number(weightKg.replace(",", ".")) || 1,
-    });
-  }, [
-    route,
-    isRide,
-    carrierType,
-    transportType,
-    currency,
-    weightKg,
-  ]);
+  const measured = route ? withRouteMetrics(route) : null;
+  const quote = useServerQuote(
+    measured
+      ? {
+          kind: isRide ? "course" : "colis",
+          carrierType,
+          transportType,
+          fromCountry: measured.from.country,
+          toCountry: measured.to.country,
+          currency,
+          distanceKm: measured.distanceKm ?? 0,
+          durationMin: measured.durationMin ?? 1,
+          units: Number(weightKg.replace(",", ".")) || 1,
+        }
+      : null
+  );
 
   useEffect(() => {
     if (mode !== "create") return;

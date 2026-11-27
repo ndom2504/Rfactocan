@@ -50,12 +50,14 @@ type BookingPayload = {
     proposedBy?: string;
     paymentExpiresAt?: string | null;
     cancelledReason?: string | null;
+    isSeat?: boolean;
+    seatsCount?: number;
     request: {
       fromCity: string;
       toCity: string;
       weightKg: number;
-      description: string;
-    };
+      description?: string;
+    } | null;
     trip: {
       userId: string;
       departAt: string;
@@ -385,10 +387,10 @@ export default function BookingDetailScreen() {
           ListHeaderComponent={
             <View>
               <Title>
-                {booking.request.fromCity} → {booking.request.toCity}
+                {booking.request?.fromCity} → {booking.request?.toCity}
               </Title>
               <Card>
-                <Muted>{booking.request.weightKg} kg</Muted>
+                <Muted>{booking.request?.weightKg ?? booking.seatsCount ?? 1} {booking.isSeat ? "pl." : "kg"}</Muted>
                 <Muted>
                   {booking.sender.displayName} ↔{" "}
                   {booking.trip.user.displayName}

@@ -14,6 +14,7 @@ import {
 import { formatDate } from "@/lib/utils";
 import { formatMoneyFromCents } from "@/lib/currency";
 import { categoryLabel } from "@/lib/services-catalog";
+import { AdminPricingForm } from "@/components/admin-pricing-form";
 
 type AdminData = {
   stats: {
@@ -840,6 +841,8 @@ export default function AdminPage() {
         </div>
       </div>
 
+      <AdminPricingForm />
+
       <Card>
         <CardTitle>Communauté WhatsApp</CardTitle>
         <CardDescription>
@@ -1030,11 +1033,12 @@ export default function AdminPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle className="text-base">
-                  {b.request.fromCity} → {b.request.toCity}
+                  {b.request?.fromCity ?? b.trip.fromCity} →{" "}
+                  {b.request?.toCity ?? b.trip.toCity}
                 </CardTitle>
                 <CardDescription>
                   {b.sender.displayName} ↔ {b.trip.user.displayName} ·{" "}
-                  {b.request.weightKg} kg
+                  {b.request?.weightKg ?? b.seatsCount ?? 1} kg
                   {b.payment
                     ? ` · ${formatCents(b.payment.amountCadCents, b.payment.currency)}`
                     : ""}
@@ -1778,7 +1782,8 @@ export default function AdminPage() {
         {(data.openDisputes ?? []).map((d) => (
           <Card key={d.id}>
             <CardTitle className="text-base">
-              {d.booking.request.fromCity} → {d.booking.request.toCity} ·{" "}
+              {d.booking.request?.fromCity ?? "?"} →{" "}
+              {d.booking.request?.toCity ?? "?"} ·{" "}
               {d.reason}
             </CardTitle>
             <CardDescription>

@@ -27,6 +27,9 @@ import {
 import { stripLyftText } from "@/lib/lyft";
 import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
+import { BookSeatsPanel } from "@/components/book-seats-panel";
+import { lyftFromTripNotes } from "@/lib/lyft";
+import { offeredSeats, SEAT_HOLDING_STATUSES } from "@/lib/booking-lane";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -77,6 +80,22 @@ export default async function TripDetailPage({ params }: Props) {
     stripRouteText(stripLyftText(userNotes))
   );
   const fare = parseQuoteFromText(trip.notes);
+  const isCourse = lyftFromTripNotes(trip.notes).kind === "course";
+  let seatsRemaining = 0;
+  if (isCourse) {
+    const held = await prisma.booking.aggregate({
+      where: {
+        tripId: id,
+        requestId: null,
+        status: { in: [...SEAT_HOLDING_STATUSES] },
+      },
+      _sum: { seatsCount: true },
+    });
+    seatsRemaining = Math.max(
+      0,
+      offeredSeats(trip.weightKg) - (held._sum.seatsCount ?? 0)
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -118,7 +137,13 @@ export default async function TripDetailPage({ params }: Props) {
                   {t(locale, "arrival_date")}: {formatDate(trip.arriveAt)}
                 </Badge>
               )}
-              <Badge>{formatKg(trip.weightKg)}</Badge>
+              <Badge>
+                {isCourse
+                  ? t(locale, "listing_seats")
+                      .replace("{confirmed}", String(offeredSeats(trip.weightKg) - seatsRemaining))
+                      .replace("{offered}", String(offeredSeats(trip.weightKg)))
+                  : formatKg(trip.weightKg)}
+              </Badge>
               {fare ? null : (
               <Badge>
                 {formatMoney(trip.pricePerKgCad, trip.currency || "CAD")}/kg
@@ -149,6 +174,10 @@ export default async function TripDetailPage({ params }: Props) {
                   editHref={`/trips/${trip.id}/edit`}
                 />
               </>
+            ) : isCourse ? (
+              <Link href="#book-seats">
+                <Button>{t(locale, "book_seats")}</Button>
+              </Link>
             ) : (
               <Link href="#propose">
                 <Button>{t(locale, "propose")}</Button>
@@ -295,7 +324,7 @@ export default async function TripDetailPage({ params }: Props) {
         </div>
       </Card>
 
-      {isTripOwner && (
+      {isTripOwner && !isCourse && (
         <>
           {trip.priceNegotiable && (
             <TripActiveNegotiations tripId={trip.id} />
@@ -306,7 +335,11 @@ export default async function TripDetailPage({ params }: Props) {
         </>
       )}
 
-      {me && !isTripOwner && trip.status === "OPEN" && (
+      {me && !isTripOwner && isCourse && (trip.status === "OPEN" || trip.status === "FULL") ? (
+        <BookSeatsPanel tripId={trip.id} remaining={seatsRemaining} />
+      ) : null}
+
+      {me && !isTripOwner && !isCourse && trip.status === "OPEN" && (
         <SenderProposePanel
           tripId={trip.id}
           priceNegotiable={trip.priceNegotiable}

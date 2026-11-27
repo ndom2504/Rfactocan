@@ -30,12 +30,9 @@ import {
 import { SHOP_CATEGORIES } from "@/lib/shops-catalog";
 import { roadTypesForLyft, type TransportMode } from "@/lib/transport";
 import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
-import {
-  computeQuote,
-  encodeNotesWithQuote,
-  type QuoteUrgency,
-} from "@/lib/quote";
+import { encodeNotesWithQuote, type QuoteUrgency } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
+import { useServerQuote } from "@/components/use-server-quote";
 import { getCities } from "@/lib/corridors";
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
@@ -92,22 +89,23 @@ function NewRequestForm() {
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
     (opt) => opt.code
   );
-  const requestQuote = useMemo(() => {
-    if (!route) return null;
-    const measured = withRouteMetrics(route);
-    return computeQuote({
-      kind: isRide ? "course" : "colis",
-      carrierType: "particulier",
-      transportType,
-      fromCountry: measured.from.country,
-      toCountry: measured.to.country,
-      currency: quoteCurrency,
-      distanceKm: measured.distanceKm ?? 0,
-      durationMin: measured.durationMin ?? 1,
-      units: Number(units.replace(",", ".")) || 1,
-      urgency: parcelUrgency,
-    });
-  }, [route, isRide, transportType, units, parcelUrgency, quoteCurrency]);
+  const measured = route ? withRouteMetrics(route) : null;
+  const requestQuote = useServerQuote(
+    measured
+      ? {
+          kind: isRide ? "course" : "colis",
+          carrierType: "particulier",
+          transportType,
+          fromCountry: measured.from.country,
+          toCountry: measured.to.country,
+          currency: quoteCurrency,
+          distanceKm: measured.distanceKm ?? 0,
+          durationMin: measured.durationMin ?? 1,
+          units: Number(units.replace(",", ".")) || 1,
+          extras: { urgent: parcelUrgency === "URGENT" || parcelUrgency === "HIGH" },
+        }
+      : null
+  );
   const [serviceCategory, setServiceCategory] = useState<string>(
     SERVICE_NEED_CATEGORIES[0]?.id ?? "hebergement"
   );

@@ -9,8 +9,14 @@ import { colors } from "@/lib/theme";
 type Booking = {
   id: string;
   status: string;
-  request: { fromCity: string; toCity: string; weightKg: number };
-  trip: { departAt: string; user: { displayName: string } };
+  seatsCount?: number;
+  request: { fromCity: string; toCity: string; weightKg: number } | null;
+  trip: {
+    fromCity?: string;
+    toCity?: string;
+    departAt: string;
+    user: { displayName: string };
+  };
   sender: { displayName: string };
 };
 
@@ -61,11 +67,13 @@ export default function BookingsScreen() {
                       color: colors.foreground,
                     }}
                   >
-                    {item.request.fromCity} → {item.request.toCity}
+                    {item.request?.fromCity ?? item.trip.fromCity} →{" "}
+                    {item.request?.toCity ?? item.trip.toCity}
                   </Text>
                   <Muted>
                     Départ {formatDate(item.trip.departAt)} ·{" "}
-                    {item.request.weightKg} kg
+                    {item.request?.weightKg ?? item.seatsCount ?? 1}{" "}
+                    {item.request ? "kg" : "pl."}
                   </Muted>
                   <Muted>
                     {item.sender.displayName} ↔ {item.trip.user.displayName}

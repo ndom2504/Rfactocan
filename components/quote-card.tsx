@@ -63,6 +63,15 @@ export function QuoteCard({
             {money(quote.clientPays)}
           </p>
           <ul className="space-y-1 text-sm text-[var(--muted)]">
+            {quote.contribution != null ? (
+              <li>
+                {t("quote_contribution")}
+                {": "}
+                <strong className="text-[var(--foreground)]">
+                  {money(quote.contribution)}
+                </strong>
+              </li>
+            ) : null}
             <li>
               {t("quote_client_pays")}
               {": "}
@@ -70,6 +79,15 @@ export function QuoteCard({
                 {money(quote.clientPays)}
               </strong>
             </li>
+            {(quote.bookingFee ?? 0) > 0 ? (
+              <li>
+                {t("quote_booking_fee")}
+                {": "}
+                <strong className="text-[var(--foreground)]">
+                  {money(quote.bookingFee ?? 0)}
+                </strong>
+              </li>
+            ) : null}
             <li>
               {kind === "course"
                 ? t("quote_you_earn_driver")

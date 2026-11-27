@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { messageNotificationText } from "@/lib/chat-reply";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { readBookingPeerTyping } from "@/lib/dm-typing";
+import { bookingLane } from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -214,7 +215,7 @@ export async function POST(request: Request, { params }: Params) {
       userId: recipientId,
       type: "MESSAGE",
       title: `Message de ${session.displayName}`,
-      body: `${booking.request.fromCity} → ${booking.request.toCity} · ${preview}`,
+      body: `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity} · ${preview}`,
       href: `/bookings/${id}`,
     });
 

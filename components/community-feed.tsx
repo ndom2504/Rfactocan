@@ -30,6 +30,10 @@ import { uploadCommunityAttachment } from "@/lib/community-upload-client";
 import type { DictKey } from "@/lib/i18n";
 import { formatRelativeTime } from "@/lib/utils";
 import { isNativeCommunityPostId } from "@/lib/community-source";
+import { ListingAvatars } from "@/components/listing-avatars";
+import { ListingFacts } from "@/components/listing-facts";
+import { ListingOwnerMenu } from "@/components/listing-owner-menu";
+import type { ListingCard } from "@/lib/listing-card";
 
 type FeedPost = {
   id: string;
@@ -56,6 +60,7 @@ type FeedPost = {
     connectionCount?: number;
     connectedByMe?: boolean;
   };
+  listing?: ListingCard | null;
 };
 
 const kindLabelKey: Record<string, DictKey> = {
@@ -530,6 +535,12 @@ export function CommunityFeed() {
                     </p>
                   )}
                 </div>
+                {post.isOwner && post.listing ? (
+                  <ListingOwnerMenu
+                    listing={post.listing}
+                    onRemoved={() => void removePost(post.id)}
+                  />
+                ) : null}
               </div>
 
               {post.title && (
@@ -543,6 +554,9 @@ export function CommunityFeed() {
                   )}
                 </h2>
               )}
+              {lyft && post.listing ? (
+                <ListingFacts listing={post.listing} />
+              ) : null}
               {lyft && (post.attachments?.length ?? 0) > 0 ? (
                 <div className="mt-3 overflow-hidden rounded-xl">
                   <CommunityMediaGrid
@@ -550,6 +564,9 @@ export function CommunityFeed() {
                     postId={post.id}
                   />
                 </div>
+              ) : null}
+              {lyft && post.listing ? (
+                <ListingAvatars guests={post.listing.guests} />
               ) : null}
               {profile ? (
                 <div className="mt-2 text-center text-sm leading-relaxed">

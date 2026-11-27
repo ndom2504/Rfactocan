@@ -122,11 +122,12 @@ export default async function DashboardPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle className="text-base">
-                      {b.request.fromCity} → {b.request.toCity} (
-                      {getCountryName(b.request.toCountry)})
+                      {b.request?.fromCity ?? b.trip.fromCity} →{" "}
+                      {b.request?.toCity ?? b.trip.toCity} (
+                      {getCountryName(b.request?.toCountry ?? b.trip.toCountry)})
                     </CardTitle>
                     <CardDescription>
-                      {formatKg(b.request.weightKg)} ·{" "}
+                      {formatKg(b.request?.weightKg ?? b.seatsCount ?? 1)} ·{" "}
                       {formatDate(b.trip.departAt)} ·{" "}
                       {bookingStatusLabel(locale, b.status)}
                     </CardDescription>

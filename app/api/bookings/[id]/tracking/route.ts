@@ -5,6 +5,7 @@ import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { TRACK_STEPS, stepIndex } from "@/lib/tracking";
 import type { BookingStatus } from "@prisma/client";
+import { bookingLane } from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,7 +20,16 @@ async function assertParty(bookingId: string, userId: string, isAdmin: boolean) 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: {
-      trip: { select: { userId: true } },
+      trip: {
+        select: {
+          userId: true,
+          fromCity: true,
+          toCity: true,
+          fromCountry: true,
+          toCountry: true,
+          weightKg: true,
+        },
+      },
       request: { select: { fromCity: true, toCity: true } },
       sender: { select: { id: true, displayName: true } },
     },
@@ -151,7 +161,7 @@ export async function POST(request: Request, { params }: Params) {
       return loc;
     });
 
-    const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+    const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
     notifyUserBackground({
       userId: booking.senderId,
       type: "location_shared",

@@ -49,10 +49,11 @@ export default async function BookingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base">
-                    {b.request.fromCity} → {b.request.toCity}
+                    {b.request?.fromCity ?? b.trip.fromCity} →{" "}
+                    {b.request?.toCity ?? b.trip.toCity}
                   </CardTitle>
                   <CardDescription>
-                    {role} · {formatKg(b.request.weightKg)} ·{" "}
+                    {role} · {formatKg(b.request?.weightKg ?? b.seatsCount ?? 1)} ·{" "}
                     {t(locale, "departure_date")} {formatDate(b.trip.departAt)}
                   </CardDescription>
                   <div className="mt-2 flex flex-wrap gap-2">

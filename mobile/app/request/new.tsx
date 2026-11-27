@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
 import { Chip, ChipRow } from "@/components/chip";
 import { CountryCityFields } from "@/components/geo-fields";
@@ -12,8 +12,9 @@ import {
   type RoutePath,
 } from "@/lib/route-geo";
 import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
-import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
+import { encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
+import { useServerQuote } from "@/lib/use-server-quote";
 import { roadTypesForLyft } from "@/lib/transport";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -63,21 +64,22 @@ export default function NewRequestScreen() {
   }, []);
   const [transportType, setTransportType] = useState("CAR");
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
-  const requestQuote = useMemo(() => {
-    if (!route) return null;
-    const measured = withRouteMetrics(route);
-    return computeQuote({
-      kind: isRide ? "course" : "colis",
-      carrierType: "particulier",
-      transportType,
-      fromCountry: measured.from.country,
-      toCountry: measured.to.country,
-      currency: quoteCurrency,
-      distanceKm: measured.distanceKm ?? 0,
-      durationMin: measured.durationMin ?? 1,
-      units: Number(weightKg.replace(",", ".")) || 1,
-    });
-  }, [route, isRide, transportType, weightKg, quoteCurrency]);
+  const measured = route ? withRouteMetrics(route) : null;
+  const requestQuote = useServerQuote(
+    measured
+      ? {
+          kind: isRide ? "course" : "colis",
+          carrierType: "particulier",
+          transportType,
+          fromCountry: measured.from.country,
+          toCountry: measured.to.country,
+          currency: quoteCurrency,
+          distanceKm: measured.distanceKm ?? 0,
+          durationMin: measured.durationMin ?? 1,
+          units: Number(weightKg.replace(",", ".")) || 1,
+        }
+      : null
+  );
   const [description, setDescription] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [jobSector, setJobSector] = useState<(typeof JOB_SECTORS)[number]["id"]>(

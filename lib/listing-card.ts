@@ -1,0 +1,122 @@
+export const LISTING_CONFIRMED = [
+  "ACCEPTED",
+  "HANDED_OVER",
+  "IN_TRANSIT",
+  "DELIVERED",
+] as const;
+
+export const LISTING_PENDING = ["PROPOSED", "AWAITING_PAYMENT"] as const;
+
+export type ListingGuest = {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  pending: boolean;
+};
+
+export type ListingCard = {
+  resource: "trip" | "parcel";
+  resourceId: string;
+  kind: "course" | "colis";
+  status: "published" | "full" | "available" | "requested";
+  distanceKm: number | null;
+  durationMin: number | null;
+  departAt: string | null;
+  seatsOffered: number | null;
+  seatsConfirmed: number;
+  seatsPending: number;
+  capacityKg: number | null;
+  parcelCategory: "small" | "medium" | "large" | null;
+  priceLabel: string | null;
+  guests: ListingGuest[];
+};
+
+export function parcelCategoryFromKg(
+  kg: number
+): "small" | "medium" | "large" | null {
+  if (kg <= 2) return "small";
+  if (kg <= 5) return "medium";
+  if (kg <= 10) return "large";
+  return null;
+}
+
+export function listingGuests(
+  bookings: Array<{
+    status: string;
+    person: { id: string; displayName: string; avatarUrl: string | null } | null;
+  }>,
+  avatarUrl: (url: string | null) => string | null
+): ListingGuest[] {
+  const confirmed: ListingGuest[] = [];
+  const pending: ListingGuest[] = [];
+  const seen = new Set<string>();
+  for (const row of bookings) {
+    const person = row.person;
+    if (!person || seen.has(person.id)) continue;
+    seen.add(person.id);
+    const pendingRow = (LISTING_PENDING as readonly string[]).includes(row.status);
+    const guest: ListingGuest = {
+      id: person.id,
+      displayName: person.displayName,
+      avatarUrl: avatarUrl(person.avatarUrl),
+      pending: pendingRow,
+    };
+    if ((LISTING_CONFIRMED as readonly string[]).includes(row.status)) {
+      confirmed.push({ ...guest, pending: false });
+    } else if (pendingRow) {
+      pending.push(guest);
+    }
+  }
+  return [...confirmed, ...pending];
+}
+
+export function buildTripListing(input: {
+  id: string;
+  resource?: "trip" | "parcel";
+  kind: "course" | "colis";
+  weightKg: number;
+  departAt: Date;
+  distanceKm: number | null;
+  durationMin: number | null;
+  priceLabel: string | null;
+  guests: ListingGuest[];
+}): ListingCard {
+  const confirmed = input.guests.filter((g) => !g.pending).length;
+  const pending = input.guests.filter((g) => g.pending).length;
+  if (input.kind === "course") {
+    const offered = Math.max(1, Math.round(input.weightKg) || 1);
+    const remaining = Math.max(0, offered - confirmed);
+    return {
+      resource: input.resource ?? "trip",
+      resourceId: input.id,
+      kind: "course",
+      status: remaining <= 0 ? "full" : "published",
+      distanceKm: input.distanceKm,
+      durationMin: input.durationMin,
+      departAt: input.departAt.toISOString(),
+      seatsOffered: offered,
+      seatsConfirmed: confirmed,
+      seatsPending: pending,
+      capacityKg: null,
+      parcelCategory: null,
+      priceLabel: input.priceLabel,
+      guests: input.guests,
+    };
+  }
+  return {
+    resource: input.resource ?? "trip",
+    resourceId: input.id,
+    kind: "colis",
+    status: pending + confirmed > 0 ? "requested" : "available",
+    distanceKm: input.distanceKm,
+    durationMin: input.durationMin,
+    departAt: input.departAt.toISOString(),
+    seatsOffered: null,
+    seatsConfirmed: confirmed,
+    seatsPending: pending,
+    capacityKg: input.weightKg,
+    parcelCategory: parcelCategoryFromKg(input.weightKg),
+    priceLabel: input.priceLabel,
+    guests: input.guests,
+  };
+}

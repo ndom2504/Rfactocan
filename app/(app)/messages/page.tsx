@@ -81,7 +81,7 @@ export default async function MessagesPage() {
       href: `/bookings/${b.id}`,
       name: other.displayName,
       avatarUrl: other.avatarUrl,
-      title: `${other.displayName} · ${b.request.fromCity} → ${b.request.toCity}`,
+      title: `${other.displayName} · ${b.request?.fromCity ?? b.trip.fromCity} → ${b.request?.toCity ?? b.trip.toCity}`,
       preview,
       date: last?.createdAt ?? b.updatedAt,
     });

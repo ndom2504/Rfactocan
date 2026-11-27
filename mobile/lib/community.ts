@@ -20,6 +20,30 @@ export type CommunityAuthor = {
   connectedByMe?: boolean;
 };
 
+export type ListingGuest = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  pending?: boolean;
+};
+
+export type ListingCard = {
+  resource: "trip" | "parcel";
+  resourceId: string;
+  kind: "course" | "colis";
+  status: "published" | "full" | "available" | "requested";
+  distanceKm?: number | null;
+  durationMin?: number | null;
+  departAt?: string | null;
+  seatsOffered?: number | null;
+  seatsConfirmed?: number;
+  seatsPending?: number;
+  capacityKg?: number | null;
+  parcelCategory?: "small" | "medium" | "large" | null;
+  priceLabel?: string | null;
+  guests?: ListingGuest[];
+};
+
 export type CommunityPost = {
   id: string;
   kind: string;
@@ -33,6 +57,7 @@ export type CommunityPost = {
   viewCount?: number;
   isOwner?: boolean;
   author?: CommunityAuthor;
+  listing?: ListingCard | null;
 };
 
 export const KIND_LABELS: Record<string, string> = {

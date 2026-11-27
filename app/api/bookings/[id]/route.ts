@@ -16,6 +16,13 @@ import { isStripeConfigured } from "@/lib/stripe";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
 import type { BookingStatus } from "@prisma/client";
+import {
+  bookingLane,
+  isSeatBooking,
+  offeredSeats,
+  SEAT_HOLDING_STATUSES,
+  syntheticRequest,
+} from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -35,6 +42,7 @@ const patchSchema = z
     goodsCertified: z.boolean().optional(),
     customsAcknowledged: z.boolean().optional(),
     offeredPricePerKg: z.coerce.number().positive().max(100000).optional(),
+    cancelledReason: z.string().max(240).optional(),
   })
   .refine(
     (data) => data.status !== undefined || data.offeredPricePerKg !== undefined,
@@ -114,11 +122,12 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "Interdit" }, { status: 403 });
   }
 
+  const lane = bookingLane(booking);
   const corridor = await prisma.corridorConfig.findUnique({
     where: {
       fromCountry_toCountry: {
-        fromCountry: booking.request.fromCountry,
-        toCountry: booking.request.toCountry,
+        fromCountry: lane.fromCountry,
+        toCountry: lane.toCountry,
       },
     },
   });
@@ -130,12 +139,12 @@ export async function GET(_request: Request, { params }: Params) {
       : booking.sender.preferredCurrency;
 
   const quote = quotePaymentAmount({
-    weightKg: booking.request.weightKg,
+    weightKg: lane.weightKg,
     pricePerKg: effectivePricePerKg(booking),
     tripCurrency: booking.trip.currency,
     preferredCurrency: payerPreferred,
-    fromCountry: booking.request.fromCountry,
-    toCountry: booking.request.toCountry,
+    fromCountry: lane.fromCountry,
+    toCountry: lane.toCountry,
     corridorCurrency: corridor?.currency,
   });
 
@@ -148,10 +157,13 @@ export async function GET(_request: Request, { params }: Params) {
   return NextResponse.json({
     booking: {
       ...booking,
-      request: {
-        ...booking.request,
-        photos: JSON.parse(booking.request.photosJson || "[]") as string[],
-      },
+      request: booking.request
+        ? {
+            ...booking.request,
+            photos: JSON.parse(booking.request.photosJson || "[]") as string[],
+          }
+        : syntheticRequest(booking),
+      isSeat: isSeatBooking(booking),
     },
     paymentQuote: paymentLocked
       ? {
@@ -253,7 +265,10 @@ export async function PATCH(request: Request, { params }: Params) {
     // Traveler "accept" → AWAITING_PAYMENT (Stripe) or ACCEPTED (demo sans Stripe)
     let nextStatus: BookingStatus;
     if (booking.status === "PROPOSED" && body.status === "ACCEPTED") {
-      nextStatus = isStripeConfigured() ? "AWAITING_PAYMENT" : "ACCEPTED";
+      nextStatus =
+        isStripeConfigured() && !isSeatBooking(booking)
+          ? "AWAITING_PAYMENT"
+          : "ACCEPTED";
     } else {
       nextStatus = body.status as BookingStatus;
     }
@@ -292,7 +307,10 @@ export async function PATCH(request: Request, { params }: Params) {
       !proposedByTraveler &&
       isTraveler
     ) {
-      if (!body.goodsCertified || !body.customsAcknowledged) {
+      if (
+        !isSeatBooking(booking) &&
+        (!body.goodsCertified || !body.customsAcknowledged)
+      ) {
         return NextResponse.json(
           {
             error:
@@ -302,7 +320,7 @@ export async function PATCH(request: Request, { params }: Params) {
         );
       }
 
-      if (isStripeConfigured()) {
+      if (isStripeConfigured() && !isSeatBooking(booking)) {
         const traveler = booking.trip.user;
         if (!userSatisfiesKyc(traveler)) {
           return NextResponse.json(
@@ -393,14 +411,41 @@ export async function PATCH(request: Request, { params }: Params) {
       }
     }
 
-    if (
-      (nextStatus === "CANCELLED" || nextStatus === "REFUSED") &&
-      isStripeConfigured()
-    ) {
-      try {
-        await getPaymentProvider().cancelAuthorization(booking.id);
-      } catch (error) {
-        console.error(error);
+    if (nextStatus === "CANCELLED" || nextStatus === "REFUSED") {
+      if (isStripeConfigured()) {
+        try {
+          await getPaymentProvider().cancelAuthorization(booking.id);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      let refundExecuted = false;
+      if (
+        nextStatus === "CANCELLED" &&
+        isStripeConfigured() &&
+        booking.payment?.status === "CAPTURED"
+      ) {
+        try {
+          refundExecuted = await getPaymentProvider().refundIfCaptured(
+            booking.id
+          );
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      if (nextStatus === "CANCELLED") {
+        await recordBookingEvent(prisma, {
+          bookingId: id,
+          type: "REFUND",
+          label: refundExecuted
+            ? "Remboursement Stripe exécuté"
+            : "Remboursement journalisé",
+          actorId: session.id,
+          meta: {
+            executed: refundExecuted,
+            paymentStatus: booking.payment?.status ?? null,
+          },
+        });
       }
     }
 
@@ -425,7 +470,9 @@ export async function PATCH(request: Request, { params }: Params) {
           ...(nextStatus === "CANCELLED" || nextStatus === "REFUSED"
             ? {
                 cancelledReason:
-                  nextStatus === "REFUSED" ? "REFUSED" : "USER_CANCELLED",
+                  nextStatus === "REFUSED"
+                    ? "REFUSED"
+                    : body.cancelledReason?.trim() || "USER_CANCELLED",
                 cancelledById: session.id,
               }
             : {}),
@@ -445,7 +492,11 @@ export async function PATCH(request: Request, { params }: Params) {
 
       // Request stays OPEN until Stripe payment succeeds (first-pay-wins).
       // Only lock MATCHED when accepting without Stripe (demo mode).
-      if (nextStatus === "ACCEPTED" && booking.status === "PROPOSED") {
+      if (
+        booking.requestId &&
+        nextStatus === "ACCEPTED" &&
+        booking.status === "PROPOSED"
+      ) {
         await tx.parcelRequest.update({
           where: { id: booking.requestId },
           data: { status: "MATCHED" },
@@ -453,10 +504,12 @@ export async function PATCH(request: Request, { params }: Params) {
       }
 
       if (nextStatus === "DELIVERED") {
-        await tx.parcelRequest.update({
-          where: { id: booking.requestId },
-          data: { status: "CLOSED" },
-        });
+        if (booking.requestId) {
+          await tx.parcelRequest.update({
+            where: { id: booking.requestId },
+            data: { status: "CLOSED" },
+          });
+        }
         await tx.user.update({
           where: { id: booking.trip.userId },
           data: { completedDeliveries: { increment: 1 } },
@@ -466,19 +519,42 @@ export async function PATCH(request: Request, { params }: Params) {
       return result;
     });
 
-    const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+    if (
+      (nextStatus === "CANCELLED" || nextStatus === "REFUSED") &&
+      isSeatBooking(booking)
+    ) {
+      const held = await prisma.booking.aggregate({
+        where: {
+          tripId: booking.tripId,
+          requestId: null,
+          status: { in: [...SEAT_HOLDING_STATUSES] },
+        },
+        _sum: { seatsCount: true },
+      });
+      const remaining =
+        offeredSeats(booking.trip.weightKg) - (held._sum.seatsCount ?? 0);
+      if (remaining > 0 && booking.trip.status === "FULL") {
+        await prisma.trip.update({
+          where: { id: booking.tripId },
+          data: { status: "OPEN" },
+        });
+      }
+    }
+
+    const lane = bookingLane(booking);
+    const route = `${lane.fromCity} → ${lane.toCity}`;
 
     if (nextStatus === "AWAITING_PAYMENT") {
       const corridor = await prisma.corridorConfig.findUnique({
         where: {
           fromCountry_toCountry: {
-            fromCountry: booking.request.fromCountry,
-            toCountry: booking.request.toCountry,
+            fromCountry: lane.fromCountry,
+            toCountry: lane.toCountry,
           },
         },
       });
       const payQuote = quotePaymentAmount({
-        weightKg: booking.request.weightKg,
+        weightKg: lane.weightKg,
         pricePerKg: effectivePricePerKg({
           offeredPricePerKg:
             body.offeredPricePerKg ?? booking.offeredPricePerKg,
@@ -486,8 +562,8 @@ export async function PATCH(request: Request, { params }: Params) {
         }),
         tripCurrency: booking.trip.currency,
         preferredCurrency: booking.sender.preferredCurrency,
-        fromCountry: booking.request.fromCountry,
-        toCountry: booking.request.toCountry,
+        fromCountry: lane.fromCountry,
+        toCountry: lane.toCountry,
         corridorCurrency: corridor?.currency,
       });
       const amountLabel = formatMoneyFromCents(

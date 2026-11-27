@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, Text } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { api, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -34,6 +34,10 @@ type Trip = {
   acceptedGoods: string;
   notes?: string | null;
   status: string;
+  lyftKind?: "course" | "colis" | null;
+  seatsOffered?: number | null;
+  seatsTaken?: number | null;
+  seatsRemaining?: number | null;
   user: { displayName: string };
 };
 
@@ -45,6 +49,8 @@ export default function TripDetailScreen() {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [seats, setSeats] = useState(1);
+  const [bookingBusy, setBookingBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -166,6 +172,82 @@ export default function TripDetailScreen() {
             variant="outline"
             onPress={() => router.push(`/trip/${id}/edit`)}
           />
+        ) : trip.lyftKind === "course" ? (
+          <Card>
+            <Text style={{ fontWeight: "700", color: colors.foreground }}>
+              {t("book_seats")}
+            </Text>
+            <Muted>
+              {trip.seatsRemaining != null && trip.seatsRemaining > 0
+                ? t("book_seats_remaining").replace(
+                    "{n}",
+                    String(trip.seatsRemaining)
+                  )
+                : t("book_seats_none")}
+            </Muted>
+            {(trip.seatsRemaining ?? 0) > 0 ? (
+              <>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    marginTop: 10,
+                  }}
+                >
+                  {Array.from(
+                    { length: trip.seatsRemaining ?? 1 },
+                    (_, i) => i + 1
+                  ).map((n) => (
+                    <Pressable
+                      key={n}
+                      onPress={() => setSeats(n)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor:
+                          seats === n ? colors.accent : colors.border,
+                        backgroundColor:
+                          seats === n ? colors.accentSoft : colors.surface,
+                      }}
+                    >
+                      <Text style={{ color: colors.foreground, fontWeight: "600" }}>
+                        {n}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Button
+                  label={bookingBusy ? t("loading") : t("book_seats_confirm")}
+                  onPress={() => {
+                    void (async () => {
+                      setBookingBusy(true);
+                      setError("");
+                      try {
+                        const data = await api<{ booking: { id: string } }>(
+                          `/api/trips/${trip.id}/seats`,
+                          {
+                            method: "POST",
+                            body: JSON.stringify({ seats }),
+                          }
+                        );
+                        router.push(`/booking/${data.booking.id}`);
+                      } catch (e) {
+                        const message =
+                          e instanceof Error ? e.message : t("retry");
+                        setError(message);
+                        Alert.alert(t("book_seats"), message);
+                      } finally {
+                        setBookingBusy(false);
+                      }
+                    })();
+                  }}
+                />
+              </>
+            ) : null}
+          </Card>
         ) : (
           <Button
             label="Voir les demandes / postuler"

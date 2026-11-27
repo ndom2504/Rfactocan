@@ -64,8 +64,8 @@ export function TripActiveNegotiations({ tripId }: { tripId: string }) {
                   {b.sender.displayName}
                 </CardTitle>
                 <CardDescription>
-                  {b.request.fromCity} → {b.request.toCity} · {b.request.weightKg}{" "}
-                  kg
+                  {b.request?.fromCity ?? "?"} → {b.request?.toCity ?? "?"} ·{" "}
+                  {b.request?.weightKg ?? 1} kg
                 </CardDescription>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge>{bookingStatus(b.status)}</Badge>

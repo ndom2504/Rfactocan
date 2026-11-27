@@ -178,7 +178,7 @@ export async function DELETE(_request: Request, { params }: Params) {
 
   await prisma.parcelRequest.update({
     where: { id },
-    data: { status: "CANCELLED" },
+    data: { status: "CANCELLED", archivedAt: new Date() },
   });
   return NextResponse.json({ ok: true });
 }

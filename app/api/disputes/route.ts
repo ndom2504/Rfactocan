@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent } from "@/lib/tracking";
+import { bookingLane } from "@/lib/booking-lane";
 
 const REASONS = [
   "DAMAGE",
@@ -112,7 +113,16 @@ export async function POST(request: Request) {
     const booking = await prisma.booking.findUnique({
       where: { id: body.bookingId },
       include: {
-        trip: { select: { userId: true } },
+        trip: {
+          select: {
+            userId: true,
+            fromCity: true,
+            toCity: true,
+            fromCountry: true,
+            toCountry: true,
+            weightKg: true,
+          },
+        },
         request: { select: { fromCity: true, toCity: true } },
         payment: { select: { status: true } },
       },
@@ -181,7 +191,7 @@ export async function POST(request: Request) {
       return created;
     });
 
-    const route = `${booking.request.fromCity} → ${booking.request.toCity}`;
+    const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
     notifyUserBackground({
       userId: againstUserId,
       type: "dispute_opened",
@@ -238,6 +248,15 @@ export async function PATCH(request: Request) {
         booking: {
           include: {
             request: { select: { fromCity: true, toCity: true } },
+            trip: {
+              select: {
+                fromCity: true,
+                toCity: true,
+                fromCountry: true,
+                toCountry: true,
+                weightKg: true,
+              },
+            },
           },
         },
       },
@@ -261,7 +280,7 @@ export async function PATCH(request: Request) {
       },
     });
 
-    const route = `${existing.booking.request.fromCity} → ${existing.booking.request.toCity}`;
+    const route = `${bookingLane(existing.booking).fromCity} → ${bookingLane(existing.booking).toCity}`;
     for (const userId of [existing.openedById, existing.againstUserId]) {
       notifyUserBackground({
         userId,
