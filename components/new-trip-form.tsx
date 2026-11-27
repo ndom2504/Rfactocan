@@ -91,20 +91,22 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
     const arriveDate = String(fd.get("arriveDate") || "").trim();
     const arriveTime = String(fd.get("arriveTime") || "").trim();
     const fromCountryValue = (
-      useExactRoute ? route?.from.country : String(fd.get("fromCountry") || "")
+      useExactRoute
+        ? route?.from.country ?? ""
+        : String(fd.get("fromCountry") || "")
     )
       .trim()
       .toUpperCase();
     const toCountryValue = (
-      useExactRoute ? route?.to.country : String(fd.get("toCountry") || "")
+      useExactRoute ? route?.to.country ?? "" : String(fd.get("toCountry") || "")
     )
       .trim()
       .toUpperCase();
     const fromCity = (
-      useExactRoute ? route?.from.city : String(fd.get("fromCity") || "")
+      useExactRoute ? route?.from.city ?? "" : String(fd.get("fromCity") || "")
     ).trim();
     const toCity = (
-      useExactRoute ? route?.to.city : String(fd.get("toCity") || "")
+      useExactRoute ? route?.to.city ?? "" : String(fd.get("toCity") || "")
     ).trim();
     const weightKg = Number(fd.get("weightKg"));
     const pricePerKgCad = Number(fd.get("pricePerKgCad"));
