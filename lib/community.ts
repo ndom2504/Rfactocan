@@ -8,11 +8,10 @@ export const COMMUNITY_POST_KINDS = [
 
 export type CommunityPostKindId = (typeof COMMUNITY_POST_KINDS)[number];
 
-/** Marketplace + community announcement filters. */
+/** Transport-first community filters. */
 export const COMMUNITY_FEED_FILTERS = [
-  "PRODUCT",
-  "SERVICE",
-  "GIFT",
+  "PARCEL",
+  "RIDE",
 ] as const;
 
 export type CommunityFeedFilterId = (typeof COMMUNITY_FEED_FILTERS)[number];

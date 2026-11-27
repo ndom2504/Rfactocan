@@ -24,13 +24,16 @@ export function normalizeOrderNeedType(
   return "PARCEL";
 }
 
-/** Order side for parcels only. */
-export type ParcelOrderSide = "send" | "receive";
+/** Order side for parcels / ride passengers. */
+export type ParcelOrderSide = "send" | "receive" | "ride";
 
 export function normalizeParcelOrderSide(
   value: unknown
 ): ParcelOrderSide | null {
   if (value === "send" || value === "envoyer") return "send";
   if (value === "receive" || value === "recevoir") return "receive";
+  if (value === "ride" || value === "course" || value === "passager") {
+    return "ride";
+  }
   return null;
 }

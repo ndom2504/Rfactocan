@@ -30,6 +30,7 @@ import {
 import { SHOP_CATEGORIES } from "@/lib/shops-catalog";
 import type { TransportMode } from "@/lib/transport";
 import { getCities } from "@/lib/corridors";
+import { encodeLyftText } from "@/lib/lyft";
 
 const SERVICE_NEED_CATEGORIES = SERVICE_CATALOG.filter((c) => !c.isParcel);
 
@@ -65,8 +66,13 @@ function NewRequestForm() {
     if (need === "MEET") return "MEET";
     return "PARCEL";
   });
-  const [orderIntent, setOrderIntent] = useState<OrderIntent>("envoyer");
-  const [transportMode, setTransportMode] = useState<TransportMode>("AIR");
+  const [orderIntent, setOrderIntent] = useState<OrderIntent>(() =>
+    params.get("intent") === "recevoir" ? "recevoir" : "envoyer"
+  );
+  const isRide = params.get("intent") === "course";
+  const [transportMode, setTransportMode] = useState<TransportMode>(
+    isRide ? "ROAD" : "AIR"
+  );
   const [serviceCategory, setServiceCategory] = useState<string>(
     SERVICE_NEED_CATEGORIES[0]?.id ?? "hebergement"
   );
@@ -107,8 +113,15 @@ function NewRequestForm() {
   }, [serviceCategory]);
 
   useEffect(() => {
-    setOrderIntent(loadUserIntent().orderIntent);
-  }, []);
+    const intent = params.get("intent");
+    if (intent === "recevoir" || intent === "envoyer") {
+      setOrderIntent(intent);
+      return;
+    }
+    if (intent !== "course") {
+      setOrderIntent(loadUserIntent().orderIntent);
+    }
+  }, [params]);
 
   useEffect(() => {
     const need = params.get("need")?.toUpperCase();
@@ -189,22 +202,34 @@ function NewRequestForm() {
     }
     setLoading(true);
     setError("");
-    saveUserIntent({ orderIntent });
+    if (!isRide) saveUserIntent({ orderIntent });
     const fd = new FormData(e.currentTarget);
     const desired = String(fd.get("desiredDate") || "");
 
     let payload: Record<string, unknown>;
 
     if (needType === "PARCEL") {
+      const description = encodeLyftText(String(fd.get("description") || ""), {
+        kind: isRide ? "course" : "colis",
+        role: isRide
+          ? "passenger"
+          : orderIntent === "recevoir"
+            ? "receive"
+            : "send",
+      });
       payload = {
         needType: "PARCEL",
-        orderSide: orderIntent === "recevoir" ? "receive" : "send",
+        orderSide: isRide
+          ? "ride"
+          : orderIntent === "recevoir"
+            ? "receive"
+            : "send",
         fromCountry: String(fd.get("fromCountry")),
         fromCity: String(fd.get("fromCity")),
         toCountry: String(fd.get("toCountry")),
         toCity: String(fd.get("toCity")),
         weightKg: Number(fd.get("weightKg")),
-        description: String(fd.get("description")),
+        description,
         urgency: String(fd.get("urgency")),
         declaredValue: fd.get("declaredValue")
           ? Number(fd.get("declaredValue"))
@@ -286,7 +311,9 @@ function NewRequestForm() {
         ? t("order_need_service_hint")
         : needType === "PRODUCT"
           ? t("order_need_product_hint")
-          : orderIntent === "recevoir"
+          : isRide
+            ? t("new_request_course_subtitle")
+            : orderIntent === "recevoir"
             ? t("order_receive_hint")
             : t("new_request_subtitle");
 
@@ -297,7 +324,9 @@ function NewRequestForm() {
           ? t("order_need_job_offer")
           : needType === "JOB_SEEK"
             ? t("order_need_job_seek")
-            : t("new_request_title")}
+            : isRide
+              ? t("new_request_course_title")
+              : t("new_request_title")}
       </CardTitle>
       <CardDescription>{subtitle}</CardDescription>
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -316,6 +345,7 @@ function NewRequestForm() {
 
         {needType === "PARCEL" && (
           <>
+            {!isRide ? (
             <div className="space-y-2">
               <Label htmlFor="orderIntent">{t("order_intent")}</Label>
               <Select
@@ -334,6 +364,7 @@ function NewRequestForm() {
                   : t("order_send_hint")}
               </p>
             </div>
+            ) : null}
             <TransportFields
               transportMode={transportMode}
               onModeChange={setTransportMode}
@@ -342,13 +373,16 @@ function NewRequestForm() {
             <CorridorFields />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="weightKg">{t("weight_kg")}</Label>
+                <Label htmlFor="weightKg">
+                  {isRide ? t("lyft_seats") : t("weight_kg")}
+                </Label>
                 <Input
                   id="weightKg"
                   name="weightKg"
                   type="number"
-                  step="0.5"
-                  min="0.5"
+                  step={isRide ? "1" : "0.5"}
+                  min={isRide ? "1" : "0.5"}
+                  max={isRide ? 8 : undefined}
                   required
                 />
               </div>
@@ -363,6 +397,7 @@ function NewRequestForm() {
               </div>
             </div>
             <DateField name="desiredDate" label={t("desired_date")} type="date" />
+            {isRide ? null : (
             <div className="space-y-2">
               <Label htmlFor="declaredValue">{t("declared_value")}</Label>
               <Input
@@ -372,6 +407,7 @@ function NewRequestForm() {
                 min="0"
               />
             </div>
+            )}
           </>
         )}
 

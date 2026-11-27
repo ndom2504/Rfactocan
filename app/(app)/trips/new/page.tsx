@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { CorridorFields, DateField, combineDateAndTime } from "@/components/corridor-fields";
 import { TransportFields } from "@/components/transport-fields";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,26 @@ import {
   type CarrierType,
 } from "@/lib/user-intent";
 import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle-notes";
+import { encodeLyftText } from "@/lib/lyft";
 
-export default function NewTripPage() {
+export default function NewTripPage({
+  lyftKind,
+}: {
+  lyftKind?: "colis" | "course";
+} = {}) {
+  return (
+    <Suspense fallback={null}>
+      <NewTripForm lyftKind={lyftKind} />
+    </Suspense>
+  );
+}
+
+function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" }) {
   const router = useRouter();
+  const params = useSearchParams();
   const { t } = useI18n();
+  const isRide =
+    lyftKind === "course" || params.get("lyft") === "course";
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -35,7 +51,9 @@ export default function NewTripPage() {
   const [currency, setCurrency] = useState<MoneyCurrency>(() =>
     resolveCheckoutCurrency("CA", "FR")
   );
-  const [transportMode, setTransportMode] = useState<TransportMode>("AIR");
+  const [transportMode, setTransportMode] = useState<TransportMode>(
+    isRide ? "ROAD" : "AIR"
+  );
   const [carrierType, setCarrierType] = useState<CarrierType>("particulier");
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [vehicleLicense, setVehicleLicense] = useState("");
@@ -126,21 +144,32 @@ export default function NewTripPage() {
     }
     if (!Number.isFinite(weightKg) || weightKg <= 0) {
       setLoading(false);
-      setError("Indiquez un poids disponible valide.");
+      setError(
+        isRide
+          ? "Indiquez le nombre de places."
+          : "Indiquez un poids disponible valide."
+      );
+      return;
+    }
+    if (isRide && weightKg > 8) {
+      setLoading(false);
+      setError("Maximum 8 places.");
       return;
     }
     const maxKg = maxWeightForMode(mode);
-    if (weightKg > maxKg) {
+    if (!isRide && weightKg > maxKg) {
       setLoading(false);
       setError(`Poids max ${maxKg} kg pour ce mode de transport.`);
       return;
     }
     if (!Number.isFinite(pricePerKgCad) || pricePerKgCad <= 0) {
       setLoading(false);
-      setError("Indiquez un prix par kg valide.");
+      setError(
+        isRide ? "Indiquez un prix par place." : "Indiquez un prix par kg valide."
+      );
       return;
     }
-    if (acceptedGoods.length < 2) {
+    if (!isRide && acceptedGoods.length < 2) {
       setLoading(false);
       setError("Décrivez les objets acceptés.");
       return;
@@ -194,6 +223,10 @@ export default function NewTripPage() {
           }
         : null
     );
+    notes = encodeLyftText(notes, {
+      kind: isRide ? "course" : "colis",
+      role: isRide ? "driver" : "carry",
+    });
 
     const payload = {
       fromCountry: fromCountryValue,
@@ -207,7 +240,7 @@ export default function NewTripPage() {
       currency: currencyValue,
       transportMode: mode,
       transportType,
-      acceptedGoods,
+      acceptedGoods: isRide ? acceptedGoods || "Passagers" : acceptedGoods,
       notes,
       airline: String(fd.get("airline") || "").trim() || undefined,
       flightNumber: String(fd.get("flightNumber") || "").trim() || undefined,
@@ -239,8 +272,12 @@ export default function NewTripPage() {
 
   return (
     <Card className="max-w-2xl">
-      <CardTitle>{t("new_trip_title")}</CardTitle>
-      <CardDescription>{t("new_trip_subtitle")}</CardDescription>
+      <CardTitle>
+        {isRide ? t("new_trip_course_title") : t("new_trip_title")}
+      </CardTitle>
+      <CardDescription>
+        {isRide ? t("new_trip_course_subtitle") : t("new_trip_subtitle")}
+      </CardDescription>
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <div className="space-y-2">
           <Label htmlFor="carrierType">{t("carrier_type")}</Label>
@@ -411,30 +448,28 @@ export default function NewTripPage() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="weightKg">{t("weight_available")}</Label>
+            <Label htmlFor="weightKg">
+              {isRide ? t("lyft_seats") : t("weight_available")}
+            </Label>
             <Input
               id="weightKg"
               name="weightKg"
               type="number"
-              step="0.5"
-              min="0.5"
-              max={maxWeightForMode(transportMode)}
+              step={isRide ? "1" : "0.5"}
+              min={isRide ? "1" : "0.5"}
+              max={isRide ? 8 : maxWeightForMode(transportMode)}
               required
             />
             <p className="text-xs text-[var(--muted)]">
-              Max {maxWeightForMode(transportMode)} kg (
-              {transportMode === "AIR"
-                ? "aérien"
-                : transportMode === "SEA"
-                  ? "maritime"
-                  : transportMode === "RAIL"
-                    ? "rail"
-                    : "route"}
-              )
+              {isRide
+                ? "1 à 8 places"
+                : `Max ${maxWeightForMode(transportMode)} kg`}
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="pricePerKgCad">{t("price_per_kg")}</Label>
+            <Label htmlFor="pricePerKgCad">
+              {isRide ? t("lyft_price_seat") : t("price_per_kg")}
+            </Label>
             <Input
               id="pricePerKgCad"
               name="pricePerKgCad"
@@ -443,7 +478,9 @@ export default function NewTripPage() {
               min="1"
               required
             />
-            <p className="text-xs text-[var(--muted)]">{t("price_per_kg_hint")}</p>
+            <p className="text-xs text-[var(--muted)]">
+              {isRide ? t("lyft_price_seat_hint") : t("price_per_kg_hint")}
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="currency">{t("currency")}</Label>
@@ -498,6 +535,9 @@ export default function NewTripPage() {
             </span>
           </label>
         </fieldset>
+        {isRide ? (
+          <input type="hidden" name="acceptedGoods" value="Passagers" />
+        ) : (
         <div className="space-y-2">
           <Label htmlFor="acceptedGoods">{t("accepted_goods")}</Label>
           <Textarea
@@ -507,6 +547,7 @@ export default function NewTripPage() {
             required
           />
         </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="notes">{t("notes")}</Label>
           <Textarea id="notes" name="notes" />

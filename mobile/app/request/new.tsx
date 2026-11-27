@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
 import { Chip, ChipRow } from "@/components/chip";
 import { CorridorFields, CountryCityFields } from "@/components/geo-fields";
 import { api } from "@/lib/api";
+import { encodeLyftText } from "@/lib/lyft";
 import { useI18n } from "@/lib/i18n";
 import {
   JOB_EXPERIENCE_LEVELS,
@@ -24,8 +25,16 @@ export default function NewRequestScreen() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const colors = useOptionalTheme()?.colors ?? lightColors;
-  const params = useLocalSearchParams<{ need?: string }>();
+  const params = useLocalSearchParams<{ need?: string; intent?: string }>();
   const isJobOffer = String(params.need || "").toUpperCase() === "JOB_OFFER";
+  const intent = String(params.intent || "");
+  const isRide = intent === "course";
+  const orderSide =
+    intent === "course"
+      ? "ride"
+      : intent === "recevoir"
+        ? "receive"
+        : "send";
 
   const [fromCountry, setFromCountry] = useState("CA");
   const [fromCity, setFromCity] = useState("Montréal");
@@ -54,12 +63,21 @@ export default function NewRequestScreen() {
         method: "POST",
         body: JSON.stringify({
           needType: "PARCEL",
+          orderSide,
           fromCountry: fromCountry.trim().toUpperCase(),
           fromCity: fromCity.trim(),
           toCountry: toCountry.trim().toUpperCase(),
           toCity: toCity.trim(),
           weightKg: Number(weightKg),
-          description: description.trim(),
+          description: encodeLyftText(description.trim() || (isRide ? "Course passager" : "Colis"), {
+            kind: isRide ? "course" : "colis",
+            role:
+              orderSide === "ride"
+                ? "passenger"
+                : orderSide === "receive"
+                  ? "receive"
+                  : "send",
+          }),
           urgency: "NORMAL",
         }),
       });
@@ -190,8 +208,18 @@ export default function NewRequestScreen() {
             </>
           ) : (
             <>
-              <Title>Nouvelle demande</Title>
-              <Muted>Décrivez le colis à envoyer.</Muted>
+              <Title>
+                {isRide
+                  ? t("new_request_course_title")
+                  : intent === "recevoir"
+                    ? t("home_colis_receive")
+                    : t("home_colis_send")}
+              </Title>
+              <Muted>
+                {isRide
+                  ? t("new_request_course_subtitle")
+                  : "Décrivez le colis à envoyer ou à recevoir."}
+              </Muted>
               <CorridorFields
                 fromCountry={fromCountry}
                 fromCity={fromCity}
@@ -203,7 +231,7 @@ export default function NewRequestScreen() {
                 onToCity={setToCity}
               />
               <Field
-                label="Poids (kg)"
+                label={isRide ? t("lyft_seats") : "Poids (kg)"}
                 keyboardType="decimal-pad"
                 value={weightKg}
                 onChangeText={setWeightKg}

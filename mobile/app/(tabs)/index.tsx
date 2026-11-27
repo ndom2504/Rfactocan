@@ -107,57 +107,7 @@ export default function HomeScreen() {
         ) : null}
       </View>
 
-      <View style={{ gap: 10 }}>
-        <Button
-          label={t("home_cta_sell")}
-          variant="outline"
-          onPress={() => router.push("/service/new")}
-        />
-        <Button
-          label={t("home_cta_buy")}
-          variant="outline"
-          onPress={() => router.push("/(tabs)/community")}
-        />
-        <Button
-          label={t("home_cta_give")}
-          variant="outline"
-          onPress={() => router.push("/listing/new?mode=gift" as Href)}
-        />
-        <Button
-          label={t("my_projects_title")}
-          variant="outline"
-          onPress={() => router.push("/projects")}
-        />
-      </View>
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {(
-          [
-            ["/meet", t("browse_meet")],
-            ["/herald", t("ambassador_become_cta")],
-            ...(user?.role === "ADMIN"
-              ? [["/admin", t("admin_open_cta")] as [string, string]]
-              : []),
-          ] as [string, string][]
-        ).map(([href, label]) => (
-          <Pressable
-            key={href}
-            onPress={() => router.push(href as Href)}
-            style={{
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 10,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}
-          >
-            <Text style={{ color: colors.foreground, fontWeight: "700", fontSize: 13 }}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <HomeTransportButtons />
 
       {error ? <ErrorText>{error}</ErrorText> : null}
       {loading ? (
@@ -251,6 +201,89 @@ export default function HomeScreen() {
         )}
       </View>
     </ScrollView>
+  );
+}
+
+function HomeTransportButtons() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const colors = useOptionalTheme()?.colors ?? lightColors;
+  const [open, setOpen] = useState<null | "colis" | "course">(null);
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Button
+        label={t("home_cta_colis")}
+        variant="outline"
+        onPress={() => setOpen(open === "colis" ? null : "colis")}
+      />
+      {open === "colis" ? (
+        <View
+          style={{
+            gap: 8,
+            padding: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 12,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Text style={{ color: colors.muted, fontSize: 13 }}>
+            {t("home_colis_hint")}
+          </Text>
+          <Button
+            label={t("home_colis_carry")}
+            onPress={() => router.push("/trip/new?lyft=colis" as Href)}
+          />
+          <Button
+            label={t("home_colis_send")}
+            variant="outline"
+            onPress={() =>
+              router.push("/request/new?need=PARCEL&intent=envoyer" as Href)
+            }
+          />
+          <Button
+            label={t("home_colis_receive")}
+            variant="outline"
+            onPress={() =>
+              router.push("/request/new?need=PARCEL&intent=recevoir" as Href)
+            }
+          />
+        </View>
+      ) : null}
+      <Button
+        label={t("home_cta_course")}
+        variant="outline"
+        onPress={() => setOpen(open === "course" ? null : "course")}
+      />
+      {open === "course" ? (
+        <View
+          style={{
+            gap: 8,
+            padding: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 12,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Text style={{ color: colors.muted, fontSize: 13 }}>
+            {t("home_course_hint")}
+          </Text>
+          <Button
+            label={t("home_course_driver")}
+            onPress={() => router.push("/trip/new?lyft=course" as Href)}
+          />
+          <Button
+            label={t("home_course_passenger")}
+            variant="outline"
+            onPress={() =>
+              router.push("/request/new?need=PARCEL&intent=course" as Href)
+            }
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

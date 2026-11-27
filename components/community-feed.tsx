@@ -16,7 +16,6 @@ import {
 } from "@/components/community-share-button";
 import { communitySharePath } from "@/lib/community-share";
 import { UserAvatar } from "@/components/user-avatar";
-import { NewServiceForm } from "@/components/new-service-form";
 import NewTripPage from "@/app/(app)/trips/new/page";
 import { useI18n } from "@/components/locale-provider";
 import { showIdentityVerified } from "@/lib/kyc-policy";
@@ -63,6 +62,7 @@ const kindLabelKey: Record<string, DictKey> = {
   ANNOUNCE: "community_kind_announce",
   TRIP: "community_kind_trip",
   PARCEL: "community_kind_parcel",
+  RIDE: "community_kind_ride",
   SERVICE: "community_kind_service",
   PRODUCT: "community_kind_product",
   GIFT: "community_kind_gift",
@@ -73,10 +73,9 @@ const kindLabelKey: Record<string, DictKey> = {
   MEET: "community_kind_meet",
 };
 
-const ANNOUNCE_MODES: { id: "event" | "trip" | "service"; labelKey: DictKey }[] = [
-  { id: "event", labelKey: "announce_mode_event" },
-  { id: "trip", labelKey: "announce_mode_trip" },
-  { id: "service", labelKey: "announce_mode_service" },
+const ANNOUNCE_MODES: { id: "colis" | "course"; labelKey: DictKey }[] = [
+  { id: "colis", labelKey: "announce_mode_colis" },
+  { id: "course", labelKey: "announce_mode_course" },
 ];
 
 export function CommunityFeed() {
@@ -90,8 +89,12 @@ export function CommunityFeed() {
   const [commentingId, setCommentingId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [kind, setKind] = useState<CommunityPostKindId>("OPPORTUNITY");
-  const [announceMode, setAnnounceMode] = useState<"event" | "trip" | "service">(
-    "event"
+  const [announceMode, setAnnounceMode] = useState<"colis" | "course">("colis");
+  const [colisAction, setColisAction] = useState<"carry" | "send" | "receive">(
+    "carry"
+  );
+  const [courseAction, setCourseAction] = useState<"driver" | "passenger">(
+    "driver"
   );
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -337,69 +340,78 @@ export function CommunityFeed() {
                   key={item.id}
                   active={announceMode === item.id}
                   label={t(item.labelKey)}
-                  onClick={() => {
-                    setAnnounceMode(item.id);
-                    if (item.id === "event") setKind("OPPORTUNITY");
-                  }}
+                  onClick={() => setAnnounceMode(item.id)}
                 />
               ))}
             </div>
-            {announceMode === "trip" ? (
-              <div className="mt-4">
-                <NewTripPage />
+            {announceMode === "colis" ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {(
+                  [
+                    ["carry", "home_colis_carry"],
+                    ["send", "home_colis_send"],
+                    ["receive", "home_colis_receive"],
+                  ] as const
+                ).map(([id, key]) => (
+                  <FilterChip
+                    key={id}
+                    active={colisAction === id}
+                    label={t(key)}
+                    onClick={() => setColisAction(id)}
+                  />
+                ))}
               </div>
-            ) : announceMode === "service" ? (
+            ) : (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {(
+                  [
+                    ["driver", "home_course_driver"],
+                    ["passenger", "home_course_passenger"],
+                  ] as const
+                ).map(([id, key]) => (
+                  <FilterChip
+                    key={id}
+                    active={courseAction === id}
+                    label={t(key)}
+                    onClick={() => setCourseAction(id)}
+                  />
+                ))}
+              </div>
+            )}
+            {announceMode === "colis" && colisAction === "carry" ? (
               <div className="mt-4">
                 <Suspense fallback={<p className="text-sm text-[var(--muted)]">{t("loading")}</p>}>
-                  <NewServiceForm />
+                  <NewTripPage lyftKind="colis" />
+                </Suspense>
+              </div>
+            ) : announceMode === "course" && courseAction === "driver" ? (
+              <div className="mt-4">
+                <Suspense fallback={<p className="text-sm text-[var(--muted)]">{t("loading")}</p>}>
+                  <NewTripPage lyftKind="course" />
                 </Suspense>
               </div>
             ) : (
-            <div className="mt-4 space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="announce-title">{t("community_title_placeholder")}</Label>
-                <Input
-                  id="announce-title"
-                  value={title}
-                  maxLength={120}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t("community_title_placeholder")}
-                />
+              <div className="mt-4 space-y-3">
+                <p className="text-sm text-[var(--muted)]">
+                  {announceMode === "course"
+                    ? t("new_request_course_subtitle")
+                    : colisAction === "receive"
+                      ? t("home_colis_receive")
+                      : t("home_colis_send")}
+                </p>
+                <Link
+                  href={
+                    announceMode === "course"
+                      ? "/requests/new?need=PARCEL&intent=course"
+                      : colisAction === "receive"
+                        ? "/requests/new?need=PARCEL&intent=recevoir"
+                        : "/requests/new?need=PARCEL&intent=envoyer"
+                  }
+                  className="inline-flex"
+                >
+                  <Button type="button">{t("community_announce")}</Button>
+                </Link>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="announce-body">{t("community_body_placeholder")}</Label>
-                <Textarea
-                  id="announce-body"
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={5}
-                  placeholder={t("community_body_placeholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="announce-files">{t("community_attach")}</Label>
-                <input
-                  id="announce-files"
-                  type="file"
-                  multiple
-                  className="block w-full text-sm"
-                  disabled={uploading || attachments.length >= COMMUNITY_MAX_ATTACHMENTS}
-                  onChange={(e) => void onFilesSelected(e.target.files)}
-                />
-                <p className="text-xs text-[var(--muted)]">{t("community_attach_hint")}</p>
-                {attachments.length > 0 && (
-                  <CommunityMediaGrid
-                    attachments={attachments}
-                    postId="draft"
-                  />
-                )}
-              </div>
-            </div>
-            )}
-            {error && announceMode === "event" && (
-              <p className="mt-3 text-sm text-red-600" role="alert">
-                {error}
-              </p>
             )}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Button
@@ -410,15 +422,6 @@ export function CommunityFeed() {
               >
                 {t("cancel")}
               </Button>
-              {announceMode === "event" ? (
-              <Button
-                type="button"
-                disabled={busy || uploading}
-                onClick={() => void publish()}
-              >
-                {busy ? t("loading") : t("community_publish")}
-              </Button>
-              ) : null}
             </div>
           </div>
         </div>

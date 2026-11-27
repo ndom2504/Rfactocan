@@ -35,6 +35,7 @@ import {
   type CommercialDetails,
   type VehicleDetails,
 } from "@/lib/vehicle-notes";
+import { encodeLyftText, type LyftKind } from "@/lib/lyft";
 
 export type TripFormPayload = {
   fromCountry: string;
@@ -119,13 +120,16 @@ export function TripForm({
   initial,
   submitting,
   onSubmit,
+  lyftKind = "colis",
 }: {
   mode: "create" | "edit";
   initial?: TripFormInitial;
   submitting: boolean;
   onSubmit: (payload: TripFormPayload) => Promise<void>;
+  lyftKind?: LyftKind;
 }) {
   const { t, locale } = useI18n();
+  const isRide = lyftKind === "course";
   const colors = useOptionalTheme()?.colors ?? lightColors;
   const parsed = useMemo(
     () => parseCarrierFromNotes(initial?.notes),
@@ -136,7 +140,9 @@ export function TripForm({
     parsed.commercial ? "commercial" : "particulier"
   );
   const [transportMode, setTransportMode] = useState<TransportMode>(
-    normalizeTransportMode(initial?.transportMode)
+    lyftKind === "course"
+      ? "ROAD"
+      : normalizeTransportMode(initial?.transportMode)
   );
   const [transportType, setTransportType] = useState(
     normalizeTransportType(
@@ -288,7 +294,11 @@ export function TripForm({
       setError(t("trip_need_weight"));
       return;
     }
-    if (weight > maxKg) {
+    if (isRide && weight > 8) {
+      setError("Maximum 8 places.");
+      return;
+    }
+    if (!isRide && weight > maxKg) {
       setError(t("trip_weight_max").replace("{max}", String(maxKg)));
       return;
     }
@@ -297,7 +307,7 @@ export function TripForm({
       setError(t("trip_need_price"));
       return;
     }
-    if (acceptedGoods.trim().length < 2) {
+    if (!isRide && acceptedGoods.trim().length < 2) {
       setError(t("trip_need_goods"));
       return;
     }
@@ -335,6 +345,10 @@ export function TripForm({
 
     let encoded = encodeNotesWithVehicle(notes, vehicle);
     encoded = encodeNotesWithCommercial(encoded, commercial);
+    encoded = encodeLyftText(encoded, {
+      kind: isRide ? "course" : "colis",
+      role: isRide ? "driver" : "carry",
+    });
 
     await onSubmit({
       fromCountry: from,
@@ -348,7 +362,9 @@ export function TripForm({
       currency,
       transportMode,
       transportType,
-      acceptedGoods: acceptedGoods.trim(),
+      acceptedGoods: isRide
+        ? acceptedGoods.trim() || "Passagers"
+        : acceptedGoods.trim(),
       notes: encoded,
       priceNegotiable,
     });
@@ -543,16 +559,18 @@ export function TripForm({
       />
 
       <Field
-        label={t("weight_available")}
+        label={isRide ? t("lyft_seats") : t("weight_available")}
         keyboardType="decimal-pad"
         value={weightKg}
         onChangeText={setWeightKg}
       />
       <Muted>
-        {t("trip_weight_max").replace("{max}", String(maxKg))}
+        {isRide
+          ? "1 à 8 places"
+          : t("trip_weight_max").replace("{max}", String(maxKg))}
       </Muted>
       <Field
-        label={t("price_per_kg")}
+        label={isRide ? t("lyft_price_seat") : t("price_per_kg")}
         keyboardType="decimal-pad"
         value={pricePerKgCad}
         onChangeText={setPricePerKgCad}
@@ -604,12 +622,14 @@ export function TripForm({
         {priceNegotiable ? t("price_negotiable_hint") : t("price_fixed_hint")}
       </Muted>
 
+      {isRide ? null : (
       <Field
         label={t("accepted_goods")}
         value={acceptedGoods}
         onChangeText={setAcceptedGoods}
         multiline
       />
+      )}
       <Field
         label={t("trip_notes")}
         value={notes}

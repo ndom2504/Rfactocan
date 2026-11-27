@@ -19,7 +19,7 @@ import { type CommunityAttachment, type CommunityKind } from "@/lib/community";
 import { useI18n } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
 
-type AnnounceMode = "event" | "trip" | "service";
+type AnnounceMode = "colis" | "course";
 
 export function AnnounceComposer({
   onPublished,
@@ -28,7 +28,13 @@ export function AnnounceComposer({
 }) {
   const router = useRouter();
   const { t } = useI18n();
-  const [mode, setMode] = useState<AnnounceMode>("event");
+  const [mode, setMode] = useState<AnnounceMode>("colis");
+  const [colisAction, setColisAction] = useState<"carry" | "send" | "receive">(
+    "carry"
+  );
+  const [courseAction, setCourseAction] = useState<"driver" | "passenger">(
+    "driver"
+  );
   const [kind] = useState<CommunityKind>("OPPORTUNITY");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -128,27 +134,60 @@ export function AnnounceComposer({
         <View style={{ marginTop: 16 }}>
           <ChipRow>
             <Chip
-              label={t("announce_mode_event")}
-              selected={mode === "event"}
-              onPress={() => setMode("event")}
+              label={t("announce_mode_colis")}
+              selected={mode === "colis"}
+              onPress={() => setMode("colis")}
             />
             <Chip
-              label={t("announce_mode_trip")}
-              selected={mode === "trip"}
-              onPress={() => setMode("trip")}
-            />
-            <Chip
-              label={t("announce_mode_service")}
-              selected={mode === "service"}
-              onPress={() => setMode("service")}
+              label={t("announce_mode_course")}
+              selected={mode === "course"}
+              onPress={() => setMode("course")}
             />
           </ChipRow>
         </View>
-        {mode === "trip" ? (
+        {mode === "colis" ? (
+          <View style={{ marginTop: 12 }}>
+            <ChipRow>
+              <Chip
+                label={t("home_colis_carry")}
+                selected={colisAction === "carry"}
+                onPress={() => setColisAction("carry")}
+              />
+              <Chip
+                label={t("home_colis_send")}
+                selected={colisAction === "send"}
+                onPress={() => setColisAction("send")}
+              />
+              <Chip
+                label={t("home_colis_receive")}
+                selected={colisAction === "receive"}
+                onPress={() => setColisAction("receive")}
+              />
+            </ChipRow>
+          </View>
+        ) : (
+          <View style={{ marginTop: 12 }}>
+            <ChipRow>
+              <Chip
+                label={t("home_course_driver")}
+                selected={courseAction === "driver"}
+                onPress={() => setCourseAction("driver")}
+              />
+              <Chip
+                label={t("home_course_passenger")}
+                selected={courseAction === "passenger"}
+                onPress={() => setCourseAction("passenger")}
+              />
+            </ChipRow>
+          </View>
+        )}
+        {(mode === "colis" && colisAction === "carry") ||
+        (mode === "course" && courseAction === "driver") ? (
           <>
             <ErrorText>{error}</ErrorText>
             <TripForm
               mode="create"
+              lyftKind={mode === "course" ? "course" : "colis"}
               submitting={tripLoading}
               onSubmit={async (payload) => {
                 setTripLoading(true);
@@ -167,66 +206,26 @@ export function AnnounceComposer({
               }}
             />
           </>
-        ) : mode === "service" ? (
-          <>
-            <PublishServiceIntents />
-            <Button
-              label={t("dashboard_publish_service")}
-              variant="outline"
-              onPress={() => router.push("/service/new")}
-            />
-          </>
         ) : (
           <>
-            <Field
-              label="Titre (optionnel)"
-              value={title}
-              onChangeText={(v) => setTitle(v.slice(0, 120))}
-              placeholder="Titre"
-            />
-            <Field
-              label="Texte"
-              value={body}
-              onChangeText={(v) => setBody(v.slice(0, 4000))}
-              placeholder="Décrivez l’annonce (au moins 10 caractères)…"
-              multiline
-              style={{ minHeight: 120, textAlignVertical: "top" }}
-            />
+            <Muted>
+              {mode === "course"
+                ? t("new_request_course_subtitle")
+                : colisAction === "receive"
+                  ? t("home_colis_receive")
+                  : t("home_colis_send")}
+            </Muted>
             <Button
-              label={uploading ? "Envoi…" : "Joindre une photo ou une vidéo"}
-              variant="outline"
-              disabled={uploading || busy || attachments.length >= 10}
-              onPress={() => void pickAttachments()}
-            />
-            {attachments.length > 0 ? (
-              <ScrollView horizontal style={{ marginBottom: 12 }}>
-                {attachments.map((att, index) => (
-                  <Pressable
-                    key={`${att.url}-${index}`}
-                    onPress={() =>
-                      setAttachments((prev) => prev.filter((_, i) => i !== index))
-                    }
-                  >
-                    <Image
-                      source={{ uri: mediaUrl(att.url) }}
-                      style={{
-                        width: 72,
-                        height: 72,
-                        borderRadius: 8,
-                        marginRight: 8,
-                        backgroundColor: colors.surface2,
-                      }}
-                    />
-                  </Pressable>
-                ))}
-              </ScrollView>
-            ) : null}
-            <ErrorText>{error}</ErrorText>
-            <Button
-              label="Publier l'annonce"
-              disabled={busy || uploading || body.trim().length < 10}
-              loading={busy}
-              onPress={() => void publish()}
+              label={t("community_announce")}
+              onPress={() =>
+                router.push(
+                  mode === "course"
+                    ? "/request/new?need=PARCEL&intent=course"
+                    : colisAction === "receive"
+                      ? "/request/new?need=PARCEL&intent=recevoir"
+                      : "/request/new?need=PARCEL&intent=envoyer"
+                )
+              }
             />
           </>
         )}

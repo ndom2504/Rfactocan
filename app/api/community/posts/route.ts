@@ -14,6 +14,14 @@ import { loadAuthorConnections } from "@/lib/connections";
 import { sourceUrlFromBody } from "@/lib/community-trends";
 import { rankOpportunityPosts } from "@/lib/market-opportunities";
 import { prisma } from "@/lib/prisma";
+import { openRequestDateWhere, openTripDateWhere } from "@/lib/listing-freshness";
+import {
+  lyftCardTitle,
+  lyftFeedKind,
+  lyftFromRequest,
+  lyftFromTripNotes,
+  stripLyftText,
+} from "@/lib/lyft";
 import { toReadableMediaUrl } from "@/lib/storage";
 import { publicContactVerified } from "@/lib/kyc-policy";
 import {
@@ -189,6 +197,7 @@ function marketplaceKind(category: string) {
 
 function wantsMarketplace(filter: string, itemKind: string) {
   if (!filter || filter === "ALL") return true;
+  if (filter === "PARCEL" || filter === "RIDE") return filter === itemKind;
   return filter === itemKind;
 }
 
@@ -216,9 +225,10 @@ export async function GET(request: Request) {
   );
 
   const feed: FeedItem[] = [];
+  const lyfts: FeedItem[] = [];
 
   try {
-  const [services, shopProducts, virtualPosts, barreauPosts, trendPosts, opportunityPosts, newsPosts] =
+  const [services, shopProducts, virtualPosts, barreauPosts, trendPosts, opportunityPosts, newsPosts, lyftTrips, lyftParcels] =
     await Promise.all([
     prisma.serviceListing.findMany({
       where: { status: "OPEN" },
@@ -279,7 +289,99 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "desc" },
       take: 30,
     }),
+    prisma.trip.findMany({
+      where: { status: "OPEN", AND: [openTripDateWhere()] },
+      include: { user: { select: AUTHOR_SELECT } },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+    }),
+    prisma.parcelRequest.findMany({
+      where: {
+        status: "OPEN",
+        needType: "PARCEL",
+        AND: [openRequestDateWhere()],
+      },
+      include: { user: { select: AUTHOR_SELECT } },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+    }),
   ]);
+
+  for (const trip of lyftTrips) {
+    const meta = lyftFromTripNotes(trip.notes);
+    const itemKind = lyftFeedKind(meta);
+    if (!wantsMarketplace(kind, itemKind)) continue;
+    const rest = stripLyftText(trip.notes);
+    lyfts.push({
+      id: `trip:${trip.id}`,
+      kind: itemKind,
+      title: lyftCardTitle(trip.fromCity, trip.toCity, meta),
+      body: [
+        `${trip.fromCity} → ${trip.toCity}`,
+        meta.kind === "course"
+          ? `${trip.weightKg} place(s) · ${trip.pricePerKgCad} ${trip.currency}`
+          : `${trip.weightKg} kg · ${trip.pricePerKgCad} ${trip.currency}/kg`,
+        rest || trip.acceptedGoods,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      attachments: [],
+      createdAt: trip.createdAt,
+      href: `/trips/${trip.id}`,
+      source: "trip",
+      author: toFeedAuthor(trip.user, trip.fromCountry),
+      isOwner: trip.userId === session.id,
+      viewCount: 0,
+      commentCount: 0,
+    });
+  }
+
+  for (const parcel of lyftParcels) {
+    const meta = lyftFromRequest(parcel.orderSide, parcel.description);
+    const itemKind = lyftFeedKind(meta);
+    if (!wantsMarketplace(kind, itemKind)) continue;
+    let photos: string[] = [];
+    try {
+      const parsed = JSON.parse(parcel.photosJson || "[]") as unknown;
+      if (Array.isArray(parsed)) {
+        photos = parsed.filter((p): p is string => typeof p === "string");
+      }
+    } catch {
+      photos = [];
+    }
+    const cover = photos[0] ?? null;
+    const attachment = attachmentFromImageUrl(
+      cover,
+      `${parcel.fromCity}-${parcel.toCity}`
+    );
+    lyfts.push({
+      id: `parcel:${parcel.id}`,
+      kind: itemKind,
+      title: lyftCardTitle(parcel.fromCity, parcel.toCity, meta),
+      body: [
+        `${parcel.fromCity} → ${parcel.toCity}`,
+        meta.kind === "course"
+          ? `${parcel.weightKg} place(s)`
+          : `${parcel.weightKg} kg`,
+        stripLyftText(parcel.description),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      attachments: attachment ? [attachment] : [],
+      createdAt: parcel.createdAt,
+      href: `/requests/${parcel.id}`,
+      source: "parcel",
+      author: toFeedAuthor(parcel.user, parcel.fromCountry),
+      isOwner: parcel.userId === session.id,
+      viewCount: 0,
+      commentCount: 0,
+    });
+  }
+
+  lyfts.sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 
   for (const s of services) {
     const itemKind = marketplaceKind(s.category);
@@ -431,6 +533,7 @@ export async function GET(request: Request) {
       kind === "ALL" ||
       kind === "COMMUNITY" ||
       (kind === "PRODUCT" && lane === "produit");
+    if (kind === "PARCEL" || kind === "RIDE") continue;
     if (!visible) continue;
     const item = serializePost(post);
     item.isOwner = post.authorId === session.id;
@@ -459,7 +562,7 @@ export async function GET(request: Request) {
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
-  const slice = [...headlines, ...feed].slice(0, take);
+  const slice = [...lyfts, ...headlines, ...feed].slice(0, take);
   let members: FeedItem[] = [];
   if (wantsMarketplace(kind, "COMMUNITY")) {
     try {

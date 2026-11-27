@@ -8,6 +8,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AmbassadorEarnPanel } from "@/components/ambassador-earn-panel";
 import { DashboardWelcomeBanner } from "@/components/dashboard-welcome-banner";
+import { HomeTransportCtas } from "@/components/home-transport-ctas";
 import { DashboardAppTest } from "@/components/dashboard-app-test";
 import { getAmbassadorKpis } from "@/lib/ambassador-stats";
 import { formatDate, formatKg } from "@/lib/utils";
@@ -49,11 +50,10 @@ export default async function DashboardPage() {
         : Promise.resolve(null),
       prisma.user.findUnique({
         where: { id: user.id },
-        select: { ambassadorRequestStatus: true, memberCode: true, displayName: true },
+        select: { memberCode: true, displayName: true },
       }),
     ]);
 
-  const ambPending = ambProfile?.ambassadorRequestStatus === "PENDING";
   const memberCode =
     ambProfile?.memberCode ?? (await ensureMemberCode(user.id));
   const homeName = publicDisplayName(
@@ -87,58 +87,7 @@ export default async function DashboardPage() {
         />
       ) : null}
 
-      <div
-        className="mx-auto flex w-full max-w-md flex-col items-stretch gap-3"
-        data-tour="publish-ctas"
-      >
-        <Link href="/services/new" className="w-full">
-          <Button
-            variant="outline"
-            className="h-12 w-full border-[var(--accent)] bg-transparent text-base text-[var(--foreground)] shadow-none hover:bg-[var(--accent-soft)] hover:text-[var(--foreground)]"
-          >
-            {t(locale, "home_cta_sell")}
-          </Button>
-        </Link>
-        <Link href="/community" className="w-full" data-tour="search">
-          <Button
-            variant="outline"
-            className="h-12 w-full border-[var(--accent)] bg-transparent text-base text-[var(--foreground)] shadow-none hover:bg-[var(--accent-soft)] hover:text-[var(--foreground)]"
-          >
-            {t(locale, "home_cta_buy")}
-          </Button>
-        </Link>
-        <Link href="/listing/new?mode=gift" className="w-full">
-          <Button
-            variant="outline"
-            className="h-12 w-full border-[var(--accent)] bg-transparent text-base text-[var(--foreground)] shadow-none hover:bg-[var(--accent-soft)] hover:text-[var(--foreground)]"
-          >
-            {t(locale, "home_cta_give")}
-          </Button>
-        </Link>
-        <Link href="/projects" className="w-full">
-          <Button
-            variant="outline"
-            className="h-12 w-full border-[var(--accent)] bg-transparent text-base text-[var(--foreground)] shadow-none hover:bg-[var(--accent-soft)] hover:text-[var(--foreground)]"
-          >
-            {t(locale, "my_projects_title")}
-          </Button>
-        </Link>
-      </div>
-
-      <div className="mx-auto flex w-full max-w-md flex-wrap justify-center gap-2">
-        <Link href="/meet">
-          <Button variant="outline" className="h-10 border-[var(--accent)]">
-            {t(locale, "browse_meet")}
-          </Button>
-        </Link>
-        <Link href="/ambassador/apply">
-          <Button variant="outline" className="h-10 border-[var(--accent)]">
-            {ambPending
-              ? t(locale, "ambassador_apply_pending_cta")
-              : t(locale, "ambassador_become_cta")}
-          </Button>
-        </Link>
-      </div>
+      <HomeTransportCtas />
 
       <div className="grid gap-4 sm:grid-cols-3" data-tour="stats">
         <Card className="text-center">
