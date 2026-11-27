@@ -146,6 +146,7 @@ async function handlePaymentIntent(
         title: "Paiement confirmé",
         body: `${amountLabel} · ${route}`,
         href: `/bookings/${bookingId}`,
+        eventKey: `booking:${bookingId}:PAYMENT_AUTHORIZED:sender`,
       });
       notifyUserBackground({
         userId: booking.trip.userId,
@@ -153,6 +154,7 @@ async function handlePaymentIntent(
         title: "Paiement reçu (séquestre)",
         body: `${amountLabel} · ${route}`,
         href: `/bookings/${bookingId}`,
+        eventKey: `booking:${bookingId}:PAYMENT_AUTHORIZED:traveler`,
       });
     }
     return;

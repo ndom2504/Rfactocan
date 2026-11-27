@@ -165,6 +165,7 @@ export async function POST(request: Request, { params }: Params) {
       title: "Nouvelle réservation de place",
       body: `${session.displayName} · ${result.trip.fromCity} → ${result.trip.toCity}`,
       href: `/bookings/${result.booking.id}`,
+      eventKey: `booking:${result.booking.id}:SEAT_RESERVED`,
     });
 
     return NextResponse.json({ booking: result.booking }, { status: 201 });

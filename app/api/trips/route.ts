@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { openTripDateWhere } from "@/lib/listing-freshness";
+import { notifyCorridorForListingBackground } from "@/lib/listing-notify";
 import { prisma } from "@/lib/prisma";
 import {
   maxWeightForMode,
@@ -167,6 +168,18 @@ export async function POST(request: Request) {
         toAirportCode: body.toAirportCode,
         priceNegotiable: body.priceNegotiable ?? false,
       },
+    });
+    notifyCorridorForListingBackground({
+      excludeUserId: session.id,
+      listingId: trip.id,
+      kind: "trip",
+      fromCountry: trip.fromCountry,
+      fromCity: trip.fromCity,
+      toCountry: trip.toCountry,
+      toCity: trip.toCity,
+      title: "Nouveau trajet sur votre corridor",
+      body: `${trip.fromCity} → ${trip.toCity}`,
+      href: `/trips/${trip.id}`,
     });
     return NextResponse.json({ trip }, { status: 201 });
   } catch (error) {

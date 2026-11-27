@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { offeredSeats, SEAT_HOLDING_STATUSES } from "@/lib/booking-lane";
+import { notifyTripPassengersBackground } from "@/lib/listing-notify";
 import { lyftFromTripNotes } from "@/lib/lyft";
 import { prisma } from "@/lib/prisma";
 
@@ -122,6 +123,11 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     const body = patchSchema.parse(await request.json());
+    const scheduleChanged =
+      body.departAt !== undefined &&
+      new Date(body.departAt).getTime() !== trip.departAt.getTime();
+    const cancelledNow =
+      body.status === "CANCELLED" && trip.status !== "CANCELLED";
     const updated = await prisma.trip.update({
       where: { id },
       data: {
@@ -172,6 +178,30 @@ export async function PATCH(request: Request, { params }: Params) {
         ...(body.status !== undefined ? { status: body.status } : {}),
       },
     });
+
+    const route = `${updated.fromCity} → ${updated.toCity}`;
+    if (scheduleChanged) {
+      notifyTripPassengersBackground({
+        tripId: updated.id,
+        excludeUserId: session.id,
+        type: "trip_schedule_changed",
+        title: "Horaire modifié",
+        body: route,
+        href: `/trips/${updated.id}`,
+        eventKeySuffix: "SCHEDULE",
+      });
+    }
+    if (cancelledNow) {
+      notifyTripPassengersBackground({
+        tripId: updated.id,
+        excludeUserId: session.id,
+        type: "trip_cancelled",
+        title: "Trajet annulé",
+        body: route,
+        href: `/trips/${updated.id}`,
+        eventKeySuffix: "CANCELLED",
+      });
+    }
 
     return NextResponse.json({ trip: updated });
   } catch (error) {

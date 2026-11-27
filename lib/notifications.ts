@@ -13,6 +13,7 @@ export async function notifyUser(input: {
   title: string;
   body: string;
   href?: string;
+  eventKey?: string;
   data?: Record<string, string>;
 }) {
   try {
@@ -23,6 +24,7 @@ export async function notifyUser(input: {
         title: input.title,
         body: input.body,
         href: input.href,
+        eventKey: input.eventKey,
       },
     });
     try {
@@ -48,6 +50,14 @@ export async function notifyUser(input: {
     }
     return row;
   } catch (error) {
+    if (
+      typeof error === "object" &&
+      error &&
+      "code" in error &&
+      (error as { code: string }).code === "P2002"
+    ) {
+      return null;
+    }
     console.error("[notification]", error);
     return null;
   }

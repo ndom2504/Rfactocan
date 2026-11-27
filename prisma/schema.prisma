@@ -340,6 +340,8 @@ model Notification {
   title     String
   body      String
   href      String?
+  /// Dedupes the same event (e.g. bookingId:SEAT_RESERVED). Nulls stay unique-per-row in PG.
+  eventKey  String?   @unique
   readAt    DateTime?
   createdAt DateTime  @default(now())
 

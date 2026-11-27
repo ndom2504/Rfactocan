@@ -7,6 +7,7 @@ import {
   normalizeParcelOrderSide,
   type OrderNeedTypeId,
 } from "@/lib/order-need";
+import { notifyCorridorForListingBackground } from "@/lib/listing-notify";
 import { prisma } from "@/lib/prisma";
 import {
   getServiceType,
@@ -164,6 +165,18 @@ export async function POST(request: Request) {
           transportMode: transportMode ?? undefined,
           transportType,
         },
+      });
+      notifyCorridorForListingBackground({
+        excludeUserId: session.id,
+        listingId: parcel.id,
+        kind: "parcel",
+        fromCountry: parcel.fromCountry,
+        fromCity: parcel.fromCity,
+        toCountry: parcel.toCountry,
+        toCity: parcel.toCity,
+        title: "Nouvelle demande sur votre corridor",
+        body: `${parcel.fromCity} → ${parcel.toCity}`,
+        href: `/requests/${parcel.id}`,
       });
       return NextResponse.json(
         { request: serializeRequest(parcel) },

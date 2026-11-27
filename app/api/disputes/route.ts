@@ -198,6 +198,7 @@ export async function POST(request: Request) {
       title: "Litige ouvert",
       body: `${session.displayName} · ${route}`,
       href: `/bookings/${booking.id}`,
+      eventKey: `dispute:${dispute.id}:OPENED:user:${againstUserId}`,
     });
 
     const admins = await prisma.user.findMany({
@@ -211,6 +212,7 @@ export async function POST(request: Request) {
         title: "Nouveau litige",
         body: `${session.displayName} · ${route} · ${body.reason}`,
         href: "/admin",
+        eventKey: `dispute:${dispute.id}:ADMIN:${admin.id}`,
       });
     }
 
@@ -288,6 +290,7 @@ export async function PATCH(request: Request) {
         title: "Mise à jour du litige",
         body: `${body.status} · ${route}`,
         href: `/bookings/${existing.bookingId}`,
+        eventKey: `dispute:${existing.id}:${body.status}:user:${userId}`,
       });
     }
 

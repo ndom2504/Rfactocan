@@ -163,6 +163,7 @@ export async function POST(request: Request, { params }: Params) {
         title: "QR de remise prêt",
         body: `${session.displayName} · ${route}`,
         href: `/bookings/${id}`,
+        eventKey: `booking:${id}:HANDOVER_QR`,
       });
 
       return NextResponse.json({
@@ -228,6 +229,7 @@ export async function POST(request: Request, { params }: Params) {
       title: "Colis remis",
       body: `${session.displayName} a confirmé la remise · ${route}`,
       href: `/bookings/${id}`,
+      eventKey: `booking:${id}:HANDED_OVER`,
     });
 
     return NextResponse.json({ booking: updated });

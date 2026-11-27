@@ -119,6 +119,7 @@ export async function expireBookingPayment(
     title: "Offre annulée",
     body: `${reasonLabel} · ${route}`,
     href: `/bookings/${bookingId}`,
+    eventKey: `booking:${bookingId}:CANCELLED:${reason}:sender`,
   });
   notifyUserBackground({
     userId: booking.trip.userId,
@@ -126,6 +127,7 @@ export async function expireBookingPayment(
     title: "Offre annulée",
     body: `${reasonLabel} · ${route}`,
     href: `/bookings/${bookingId}`,
+    eventKey: `booking:${bookingId}:CANCELLED:${reason}:traveler`,
   });
 
   return updated;
@@ -179,6 +181,7 @@ export async function deletePendingBookingOffer(
     title: "Offre supprimée",
     body: `Une offre en attente a été supprimée par l'admin · ${route}`,
     href: "/bookings",
+    eventKey: `booking:${bookingId}:ADMIN_DELETE:sender`,
   });
   notifyUserBackground({
     userId: booking.trip.userId,
@@ -186,6 +189,7 @@ export async function deletePendingBookingOffer(
     title: "Offre supprimée",
     body: `Une offre en attente a été supprimée par l'admin · ${route}`,
     href: "/bookings",
+    eventKey: `booking:${bookingId}:ADMIN_DELETE:traveler`,
   });
 
   return { ok: true as const, deletedId: bookingId, deletedById: deletedById ?? null };

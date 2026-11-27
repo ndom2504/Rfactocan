@@ -239,6 +239,7 @@ export async function POST(request: Request) {
         title: "Nouvelle proposition de colis",
         body: `${session.displayName} · ${route}`,
         href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:PROPOSED`,
       });
     } else {
       void emailBookingApplication({
@@ -254,6 +255,7 @@ export async function POST(request: Request) {
         title: "Un voyageur a postulé",
         body: `${session.displayName} · ${route}`,
         href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:APPLICATION`,
       });
     }
 

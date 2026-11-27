@@ -168,6 +168,7 @@ export async function POST(request: Request, { params }: Params) {
       title: "Position mise à jour",
       body: `${session.displayName} · ${route}`,
       href: `/bookings/${id}`,
+      eventKey: `booking:${id}:LOCATION:${location.id}`,
     });
 
     return NextResponse.json(

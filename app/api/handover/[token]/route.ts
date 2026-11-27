@@ -140,6 +140,7 @@ export async function POST(_request: Request, { params }: Params) {
     title: "Colis remis",
     body: `${session.displayName} a scanné le QR · ${route}`,
     href: `/bookings/${booking.id}`,
+    eventKey: `booking:${booking.id}:HANDED_OVER`,
   });
 
   return NextResponse.json({ booking: updated });

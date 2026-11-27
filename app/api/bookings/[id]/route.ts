@@ -249,6 +249,7 @@ export async function PATCH(request: Request, { params }: Params) {
         title: "Nouvelle offre de prix",
         body: `${booking.sender.displayName} propose ${body.offeredPricePerKg} ${booking.trip.currency || "CAD"}/kg`,
         href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:PRICE_OFFER:${body.offeredPricePerKg}`,
       });
       return NextResponse.json({ booking: updatedOffer });
     }
@@ -588,6 +589,7 @@ export async function PATCH(request: Request, { params }: Params) {
         title: "Paiement requis",
         body: paymentBody,
         href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:PAYMENT_REQUESTED`,
       });
       if (proposedByTraveler) {
         notifyUserBackground({
@@ -596,19 +598,62 @@ export async function PATCH(request: Request, { params }: Params) {
           title: "Candidature acceptée",
           body: `${booking.sender.displayName} · ${route}`,
           href: `/bookings/${booking.id}`,
+          eventKey: `booking:${booking.id}:ACCEPTED`,
         });
       }
-    } else if (
-      nextStatus === "ACCEPTED" &&
-      booking.status === "PROPOSED" &&
-      proposedByTraveler
-    ) {
+    } else if (nextStatus === "ACCEPTED" && booking.status === "PROPOSED") {
+      const targetId = proposedByTraveler
+        ? booking.trip.userId
+        : booking.senderId;
       notifyUserBackground({
-        userId: booking.trip.userId,
+        userId: targetId,
         type: "booking_accepted",
-        title: "Candidature acceptée",
-        body: `${booking.sender.displayName} · ${route}`,
+        title: isSeatBooking(booking)
+          ? "Réservation acceptée"
+          : proposedByTraveler
+            ? "Candidature acceptée"
+            : "Proposition acceptée",
+        body: `${session.displayName} · ${route}`,
         href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:ACCEPTED`,
+      });
+    }
+
+    if (nextStatus === "REFUSED" || nextStatus === "CANCELLED") {
+      const otherId =
+        session.id === booking.senderId
+          ? booking.trip.userId
+          : booking.senderId;
+      notifyUserBackground({
+        userId: otherId,
+        type:
+          nextStatus === "REFUSED" ? "booking_refused" : "booking_cancelled",
+        title: nextStatus === "REFUSED" ? "Réservation refusée" : "Réservation annulée",
+        body: `${session.displayName} · ${route}`,
+        href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:${nextStatus}`,
+      });
+    }
+
+    if (nextStatus === "IN_TRANSIT") {
+      notifyUserBackground({
+        userId: booking.senderId,
+        type: "in_transit",
+        title: isSeatBooking(booking) ? "Trajet en cours" : "Colis en transit",
+        body: route,
+        href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:IN_TRANSIT`,
+      });
+    }
+
+    if (nextStatus === "HANDED_OVER") {
+      notifyUserBackground({
+        userId: booking.senderId,
+        type: "handed_over",
+        title: isSeatBooking(booking) ? "Prise en charge" : "Colis remis",
+        body: route,
+        href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:HANDED_OVER`,
       });
     }
 
@@ -634,17 +679,21 @@ export async function PATCH(request: Request, { params }: Params) {
       notifyUserBackground({
         userId: booking.senderId,
         type: "delivered",
-        title: "Colis livré",
+        title: isSeatBooking(booking) ? "Trajet terminé" : "Colis livré",
         body: route,
         href: `/bookings/${booking.id}`,
+        eventKey: `booking:${booking.id}:DELIVERED`,
       });
-      notifyUserBackground({
-        userId: booking.trip.userId,
-        type: "payout_released",
-        title: "Fonds libérés",
-        body: `${payoutLabel} · ${route}`,
-        href: `/bookings/${booking.id}`,
-      });
+      if (booking.payment?.status === "CAPTURED") {
+        notifyUserBackground({
+          userId: booking.trip.userId,
+          type: "payout_released",
+          title: "Fonds libérés",
+          body: `${payoutLabel} · ${route}`,
+          href: `/bookings/${booking.id}`,
+          eventKey: `booking:${booking.id}:PAYOUT`,
+        });
+      }
     }
 
     return NextResponse.json({ booking: updated });
