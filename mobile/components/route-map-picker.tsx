@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { api, getApiUrl, getToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
-import type { RoutePath, RouteStop } from "@/lib/route-geo";
+import {
+  withRouteMetrics,
+  type RoutePath,
+  type RouteStop,
+} from "@/lib/route-geo";
 
 type Suggestion = RouteStop & { id: string };
 
@@ -85,6 +82,9 @@ export function RouteMapPicker({
       onChangeRef.current(null);
       return;
     }
+    const fallback = withRouteMetrics({ from, to });
+    setEta({ km: fallback.distanceKm ?? 0, min: fallback.durationMin ?? 1 });
+    onChangeRef.current(fallback);
     const params = new URLSearchParams({
       fromLng: String(from.lng),
       fromLat: String(from.lat),
@@ -95,10 +95,7 @@ export function RouteMapPicker({
       `/api/maps/directions?${params}`
     )
       .then((data) => {
-        if (!data.distanceKm) {
-          onChangeRef.current({ from, to });
-          return;
-        }
+        if (!data.distanceKm) return;
         setEta({ km: data.distanceKm, min: data.durationMin ?? 1 });
         onChangeRef.current({
           from,
@@ -107,7 +104,7 @@ export function RouteMapPicker({
           durationMin: data.durationMin,
         });
       })
-      .catch(() => onChangeRef.current({ from, to }));
+      .catch(() => {});
 
     void (async () => {
       try {
@@ -167,10 +164,8 @@ export function RouteMapPicker({
           style={inputStyle}
         />
         {fromHits.length > 0 ? (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
+          <View
             style={{
-              maxHeight: 180,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 10,
@@ -187,7 +182,7 @@ export function RouteMapPicker({
                 <Text style={{ color: colors.foreground }}>{hit.address}</Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         ) : null}
       </View>
       <View>
@@ -206,10 +201,8 @@ export function RouteMapPicker({
           style={inputStyle}
         />
         {toHits.length > 0 ? (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
+          <View
             style={{
-              maxHeight: 180,
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: 10,
@@ -226,7 +219,7 @@ export function RouteMapPicker({
                 <Text style={{ color: colors.foreground }}>{hit.address}</Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         ) : null}
       </View>
       <View

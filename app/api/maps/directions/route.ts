@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { mapboxAccessToken } from "@/lib/mapbox-server";
 
 export async function GET(request: Request) {
-  const session = await getSessionUser();
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }

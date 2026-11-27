@@ -29,7 +29,11 @@ import {
 import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle-notes";
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
-import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
+import {
+  encodeNotesWithRoute,
+  withRouteMetrics,
+  type RoutePath,
+} from "@/lib/route-geo";
 import {
   computeQuote,
   encodeNotesWithQuote,
@@ -67,16 +71,17 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
     (opt) => opt.code
   );
   const quote = useMemo(() => {
-    if (!route?.distanceKm || !route.durationMin) return null;
+    if (!route) return null;
+    const measured = withRouteMetrics(route);
     return computeQuote({
       kind: isRide ? "course" : "colis",
       carrierType,
       transportType,
-      fromCountry: route.from.country,
-      toCountry: route.to.country,
+      fromCountry: measured.from.country,
+      toCountry: measured.to.country,
       currency,
-      distanceKm: route.distanceKm,
-      durationMin: route.durationMin,
+      distanceKm: measured.distanceKm ?? 0,
+      durationMin: measured.durationMin ?? 1,
       units: Number(units.replace(",", ".")) || 1,
     });
   }, [
@@ -267,7 +272,11 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       kind: isRide ? "course" : "colis",
       role: isRide ? "driver" : "carry",
     });
-    notes = encodeNotesWithRoute(notes, useExactRoute ? route : null) ?? notes;
+    notes =
+      encodeNotesWithRoute(
+        notes,
+        useExactRoute && route ? withRouteMetrics(route) : null
+      ) ?? notes;
     notes = encodeNotesWithQuote(notes, quote) ?? notes;
 
     const payload = {

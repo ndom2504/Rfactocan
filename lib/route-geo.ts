@@ -13,6 +13,38 @@ export type RoutePath = {
   durationMin?: number;
 };
 
+function haversineKm(from: RouteStop, to: RouteStop) {
+  const toRad = (n: number) => (n * Math.PI) / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLng = toRad(to.lng - from.lng);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(from.lat)) *
+      Math.cos(toRad(to.lat)) *
+      Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Road-ish distance/time when Mapbox directions is unavailable. */
+export function estimateDriving(from: RouteStop, to: RouteStop) {
+  const distanceKm = Math.max(0.3, Math.round(haversineKm(from, to) * 1.35 * 10) / 10);
+  const durationMin = Math.max(1, Math.round((distanceKm / 35) * 60));
+  return { distanceKm, durationMin };
+}
+
+export function withRouteMetrics(route: RoutePath): RoutePath {
+  if (
+    Number.isFinite(route.distanceKm) &&
+    (route.distanceKm ?? 0) > 0 &&
+    Number.isFinite(route.durationMin) &&
+    (route.durationMin ?? 0) > 0
+  ) {
+    return route;
+  }
+  const est = estimateDriving(route.from, route.to);
+  return { ...route, ...est };
+}
+
 const MARKER = "[[RFACTO_ROUTE]]";
 
 export function encodeNotesWithRoute(

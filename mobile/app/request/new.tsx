@@ -6,7 +6,11 @@ import { CountryCityFields } from "@/components/geo-fields";
 import { api } from "@/lib/api";
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
-import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
+import {
+  encodeNotesWithRoute,
+  withRouteMetrics,
+  type RoutePath,
+} from "@/lib/route-geo";
 import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { roadTypesForLyft } from "@/lib/transport";
@@ -47,16 +51,20 @@ export default function NewRequestScreen() {
   const [transportType, setTransportType] = useState("CAR");
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const requestQuote = useMemo(() => {
-    if (!route?.distanceKm || !route.durationMin) return null;
+    if (!route) return null;
+    const measured = withRouteMetrics(route);
     return computeQuote({
       kind: isRide ? "course" : "colis",
       carrierType: "particulier",
       transportType,
-      fromCountry: route.from.country,
-      toCountry: route.to.country,
-      currency: resolveCheckoutCurrency(route.from.country, route.to.country),
-      distanceKm: route.distanceKm,
-      durationMin: route.durationMin,
+      fromCountry: measured.from.country,
+      toCountry: measured.to.country,
+      currency: resolveCheckoutCurrency(
+        measured.from.country,
+        measured.to.country
+      ),
+      distanceKm: measured.distanceKm ?? 0,
+      durationMin: measured.durationMin ?? 1,
       units: Number(weightKg.replace(",", ".")) || 1,
     });
   }, [route, isRide, transportType, weightKg]);
@@ -115,7 +123,7 @@ export default function NewRequestScreen() {
                           : "send",
                   }
                 ),
-                route
+                withRouteMetrics(route)
               ),
               requestQuote
             ) ?? "",

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/components/locale-provider";
-import type { RoutePath, RouteStop } from "@/lib/route-geo";
+import { withRouteMetrics, type RoutePath, type RouteStop } from "@/lib/route-geo";
 
 type Suggestion = RouteStop & { id: string };
 
@@ -66,6 +66,9 @@ export function RouteMapPicker({
       onChangeRef.current(null);
       return;
     }
+    const fallback = withRouteMetrics({ from, to });
+    setEta({ km: fallback.distanceKm ?? 0, min: fallback.durationMin ?? 1 });
+    onChangeRef.current(fallback);
     const params = new URLSearchParams({
       fromLng: String(from.lng),
       fromLat: String(from.lat),
@@ -75,10 +78,7 @@ export function RouteMapPicker({
     void fetch(`/api/maps/directions?${params}`)
       .then((r) => r.json())
       .then((data) => {
-        if (!data.distanceKm) {
-          onChangeRef.current({ from, to });
-          return;
-        }
+        if (!data.distanceKm) return;
         setEta({ km: data.distanceKm, min: data.durationMin });
         onChangeRef.current({
           from,
@@ -87,7 +87,7 @@ export function RouteMapPicker({
           durationMin: data.durationMin,
         });
       })
-      .catch(() => onChangeRef.current({ from, to }));
+      .catch(() => {});
   }, [from, to]);
 
   function pick(side: "from" | "to", hit: Suggestion) {

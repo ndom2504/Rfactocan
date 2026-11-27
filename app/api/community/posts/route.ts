@@ -14,7 +14,10 @@ import { loadAuthorConnections } from "@/lib/connections";
 import { sourceUrlFromBody } from "@/lib/community-trends";
 import { rankOpportunityPosts } from "@/lib/market-opportunities";
 import { prisma } from "@/lib/prisma";
-import { openRequestDateWhere, openTripDateWhere } from "@/lib/listing-freshness";
+import {
+  openRequestDateWhere,
+  startOfTodayUtc,
+} from "@/lib/listing-freshness";
 import {
   lyftCardTitle,
   lyftFeedKind,
@@ -236,7 +239,7 @@ function contactLine(
 }
 
 export async function GET(request: Request) {
-  const session = await getSessionUser();
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
@@ -314,10 +317,17 @@ export async function GET(request: Request) {
       take: 30,
     }),
     prisma.trip.findMany({
-      where: { status: "OPEN", AND: [openTripDateWhere()] },
+      where: {
+        status: "OPEN",
+        OR: [
+          { arriveAt: { gte: startOfTodayUtc() } },
+          { departAt: { gte: startOfTodayUtc() } },
+          { createdAt: { gte: new Date(Date.now() - 14 * 86400000) } },
+        ],
+      },
       include: { user: { select: AUTHOR_SELECT } },
       orderBy: { createdAt: "desc" },
-      take: 40,
+      take: 80,
     }),
     prisma.parcelRequest.findMany({
       where: {
@@ -715,7 +725,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await getSessionUser();
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }

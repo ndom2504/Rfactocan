@@ -16,7 +16,6 @@ import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import {
   maxWeightForMode,
-  normalizeTransportMode,
   normalizeTransportType,
   roadTypesForLyft,
   type TransportMode,
@@ -35,7 +34,11 @@ import {
 } from "@/lib/vehicle-notes";
 import { encodeLyftText, type LyftKind } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
-import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
+import {
+  encodeNotesWithRoute,
+  withRouteMetrics,
+  type RoutePath,
+} from "@/lib/route-geo";
 import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 
@@ -143,10 +146,7 @@ export function TripForm({
   );
   const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
   const [transportType, setTransportType] = useState(
-    normalizeTransportType(
-      normalizeTransportMode(initial?.transportMode),
-      initial?.transportType
-    )
+    normalizeTransportType("ROAD", initial?.transportType)
   );
   const [fromCountry, setFromCountry] = useState(initial?.fromCountry ?? "CA");
   const [fromCity, setFromCity] = useState(initial?.fromCity ?? "Montréal");
@@ -179,7 +179,11 @@ export function TripForm({
       : localTime(arriveDefault)
   );
   const [weightKg, setWeightKg] = useState(
-    initial?.weightKg != null ? String(initial.weightKg) : "10"
+    initial?.weightKg != null
+      ? String(initial.weightKg)
+      : isRide
+        ? "3"
+        : "5"
   );
   const [pricePerKgCad, setPricePerKgCad] = useState(
     initial?.pricePerKgCad != null ? String(initial.pricePerKgCad) : "20"
@@ -222,16 +226,17 @@ export function TripForm({
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const maxKg = maxWeightForMode(transportMode);
   const quote = useMemo(() => {
-    if (!route?.distanceKm || !route.durationMin) return null;
+    if (!route) return null;
+    const measured = withRouteMetrics(route);
     return computeQuote({
       kind: isRide ? "course" : "colis",
       carrierType,
       transportType,
-      fromCountry: route.from.country,
-      toCountry: route.to.country,
+      fromCountry: measured.from.country,
+      toCountry: measured.to.country,
       currency,
-      distanceKm: route.distanceKm,
-      durationMin: route.durationMin,
+      distanceKm: measured.distanceKm ?? 0,
+      durationMin: measured.durationMin ?? 1,
       units: Number(weightKg.replace(",", ".")) || 1,
     });
   }, [
@@ -379,7 +384,11 @@ export function TripForm({
       kind: isRide ? "course" : "colis",
       role: isRide ? "driver" : "carry",
     });
-    encoded = encodeNotesWithRoute(encoded, useExactRoute ? route : null) ?? encoded;
+    encoded =
+      encodeNotesWithRoute(
+        encoded,
+        useExactRoute && route ? withRouteMetrics(route) : null
+      ) ?? encoded;
     encoded = encodeNotesWithQuote(encoded, quote) ?? encoded;
 
     await onSubmit({
