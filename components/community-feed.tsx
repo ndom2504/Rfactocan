@@ -73,6 +73,15 @@ const kindLabelKey: Record<string, DictKey> = {
   MEET: "community_kind_meet",
 };
 
+function isLyftCard(post: FeedPost) {
+  return (
+    post.kind === "PARCEL" ||
+    post.kind === "RIDE" ||
+    post.source === "trip" ||
+    post.source === "parcel"
+  );
+}
+
 const ANNOUNCE_MODES: { id: "colis" | "course"; labelKey: DictKey }[] = [
   { id: "colis", labelKey: "announce_mode_colis" },
   { id: "course", labelKey: "announce_mode_course" },
@@ -467,6 +476,7 @@ export function CommunityFeed() {
         <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
           {visiblePosts.map((post) => {
             const profile = post.id.startsWith("member:");
+            const lyft = isLyftCard(post);
             const identifier = post.body
               .split("\n")
               .map((line) => line.trim())
@@ -523,7 +533,7 @@ export function CommunityFeed() {
               </div>
 
               {post.title && (
-                <h2 className={`mt-3 font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--foreground)] ${profile ? "text-center" : ""}`}>
+                <h2 className={`mt-3 font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--foreground)] ${profile || lyft ? "text-center" : ""}`}>
                   {post.href ? (
                     <SourceLink href={post.href} className="hover:underline">
                       {post.title}
@@ -533,6 +543,14 @@ export function CommunityFeed() {
                   )}
                 </h2>
               )}
+              {lyft && (post.attachments?.length ?? 0) > 0 ? (
+                <div className="mt-3 overflow-hidden rounded-xl">
+                  <CommunityMediaGrid
+                    attachments={post.attachments}
+                    postId={post.id}
+                  />
+                </div>
+              ) : null}
               {profile ? (
                 <div className="mt-2 text-center text-sm leading-relaxed">
                   {identifier ? (
@@ -550,10 +568,14 @@ export function CommunityFeed() {
                   ) : null}
                 </div>
               ) : (
-                <ExpandableText text={post.body} className="mt-2" />
+                <ExpandableText
+                  text={post.body}
+                  className={`mt-2 ${lyft ? "text-center" : ""}`}
+                  align={lyft ? "center" : "left"}
+                />
               )}
 
-              {(post.attachments?.length ?? 0) > 0 && (
+              {!lyft && (post.attachments?.length ?? 0) > 0 && (
                 <div className="mt-3 -mx-1 overflow-hidden sm:mx-0">
                   <CommunityMediaGrid
                     attachments={post.attachments}
@@ -600,7 +622,53 @@ export function CommunityFeed() {
                     </button>
                   </>
                 ) : null}
-                {!profile && post.href ? (
+                {!profile && lyft ? (
+                  <>
+                    <button
+                      type="button"
+                      title={t("community_connect_hint")}
+                      disabled={post.isOwner}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void toggleConnect(
+                          post.author.id,
+                          Boolean(post.author.connectedByMe)
+                        );
+                      }}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold disabled:opacity-40 ${
+                        post.author.connectedByMe
+                          ? "bg-[var(--accent-soft)] text-[var(--foreground)]"
+                          : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      {post.author.connectedByMe
+                        ? t("community_connected")
+                        : t("community_connect")}
+                    </button>
+                    {post.href ? (
+                      <SourceLink
+                        href={post.href}
+                        className="rounded-md bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:underline"
+                      >
+                        {t("community_reserve")}
+                      </SourceLink>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={post.isOwner}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void contactMember(post.author.id);
+                      }}
+                      className="rounded-md px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-2)] disabled:opacity-40"
+                    >
+                      {t("community_contact")}
+                    </button>
+                  </>
+                ) : null}
+                {!profile && !lyft && post.href ? (
                   <SourceLink
                     href={post.href}
                     className="rounded-md bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:underline"
@@ -608,7 +676,7 @@ export function CommunityFeed() {
                     {t("community_see")}
                   </SourceLink>
                 ) : null}
-                {!profile ? (
+                {!profile && !lyft ? (
                 <>
                 <button
                   type="button"

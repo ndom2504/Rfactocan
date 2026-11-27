@@ -23,19 +23,16 @@ import {
   lyftFeedKind,
   lyftFromRequest,
   lyftFromTripNotes,
-  stripLyftText,
 } from "@/lib/lyft";
 import {
   mapsPreviewPath,
   parseRouteFromText,
-  routeLaneLabel,
-  stripRouteText,
 } from "@/lib/route-geo";
 import {
   parseQuoteFromText,
-  stripQuoteText,
   type QuoteBreakdown,
 } from "@/lib/quote";
+import { lyftCardBody, publicListingNotes } from "@/lib/encoded-notes";
 
 function fareLineForViewer(
   fare: QuoteBreakdown | null,
@@ -346,7 +343,7 @@ export async function GET(request: Request) {
     const itemKind = lyftFeedKind(meta);
     if (!wantsMarketplace(kind, itemKind)) continue;
     const route = parseRouteFromText(trip.notes);
-    const rest = stripQuoteText(stripRouteText(stripLyftText(trip.notes)));
+    const { notes, vehiclePhotoUrl } = publicListingNotes(trip.notes);
     const fare = parseQuoteFromText(trip.notes);
     const mapAttachment = route
       ? {
@@ -356,6 +353,7 @@ export async function GET(request: Request) {
           size: 0,
         }
       : null;
+    const vehiclePhoto = attachmentFromImageUrl(vehiclePhotoUrl, "vehicule");
     lyfts.push({
       id: `trip:${trip.id}`,
       kind: itemKind,
@@ -364,20 +362,22 @@ export async function GET(request: Request) {
         route?.to.city ?? trip.toCity,
         meta
       ),
-      body: [
-        routeLaneLabel(route, trip.fromCity, trip.toCity),
-        fareLineForViewer(fare, {
+      body: lyftCardBody({
+        fromLabel: route?.from.address || trip.fromCity,
+        toLabel: route?.to.address || trip.toCity,
+        unitsLine:
+          meta.kind === "course"
+            ? `${trip.weightKg} place(s)`
+            : `${trip.weightKg} kg`,
+        fareLine: fareLineForViewer(fare, {
           isAdmin: session.role === "ADMIN",
           perspective: trip.userId === session.id ? "partner" : "client",
-        }) ??
-          (meta.kind === "course"
-            ? `${trip.weightKg} place(s)`
-            : `${trip.weightKg} kg`),
-        rest || trip.acceptedGoods,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      attachments: mapAttachment ? [mapAttachment] : [],
+        }),
+        notes: notes || trip.acceptedGoods || "",
+      }),
+      attachments: [mapAttachment, vehiclePhoto].filter(
+        (item): item is CommunityAttachment => Boolean(item)
+      ),
       createdAt: trip.createdAt,
       href: `/trips/${trip.id}`,
       source: "trip",
@@ -408,6 +408,7 @@ export async function GET(request: Request) {
     );
     const route = parseRouteFromText(parcel.description);
     const fare = parseQuoteFromText(parcel.description);
+    const { notes } = publicListingNotes(parcel.description);
     const mapAttachment = route
       ? {
           url: mapsPreviewPath(route),
@@ -424,19 +425,19 @@ export async function GET(request: Request) {
         route?.to.city ?? parcel.toCity,
         meta
       ),
-      body: [
-        routeLaneLabel(route, parcel.fromCity, parcel.toCity),
-        meta.kind === "course"
-          ? `${parcel.weightKg} place(s)`
-          : `${parcel.weightKg} kg`,
-        fareLineForViewer(fare, {
+      body: lyftCardBody({
+        fromLabel: route?.from.address || parcel.fromCity,
+        toLabel: route?.to.address || parcel.toCity,
+        unitsLine:
+          meta.kind === "course"
+            ? `${parcel.weightKg} place(s)`
+            : `${parcel.weightKg} kg`,
+        fareLine: fareLineForViewer(fare, {
           isAdmin: session.role === "ADMIN",
           perspective: parcel.userId === session.id ? "client" : "partner",
         }),
-        stripQuoteText(stripRouteText(stripLyftText(parcel.description))),
-      ]
-        .filter(Boolean)
-        .join("\n"),
+        notes,
+      }),
       attachments: [mapAttachment, attachment].filter(
         (item): item is CommunityAttachment => Boolean(item)
       ),

@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { Button, ErrorText, Screen } from "@/components/ui";
 import { CommunityVideoPlayer } from "@/components/community-video-player";
-import { api, getApiUrl, mediaUrl } from "@/lib/api";
+import { api, getApiUrl, getToken, mediaUrl } from "@/lib/api";
 import {
   attachmentIsImage,
   attachmentIsVideo,
@@ -80,19 +80,47 @@ function listingHref(item: CommunityPost): Href | null {
   return null;
 }
 
+function isMapsPreviewUrl(url: string) {
+  return url.includes("/api/maps/preview");
+}
+
+function isLyftCard(item: CommunityPost) {
+  return (
+    item.kind === "PARCEL" ||
+    item.kind === "RIDE" ||
+    item.source === "trip" ||
+    item.source === "parcel"
+  );
+}
+
 function FeedImage({ url }: { url: string }) {
   const colors = useOptionalTheme()?.colors ?? lightColors;
   const [ratio, setRatio] = useState<number | null>(null);
+  const [headers, setHeaders] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!isMapsPreviewUrl(url)) return;
+    void getToken().then((token) => {
+      if (!token) return;
+      const bearer = `Bearer ${token}`;
+      setHeaders({
+        Authorization: bearer,
+        "X-Rfacto-Authorization": bearer,
+      });
+    });
+  }, [url]);
   return (
     <Image
-      source={{ uri: url }}
+      source={{
+        uri: url,
+        headers: isMapsPreviewUrl(url) ? headers : undefined,
+      }}
       onLoad={(e) => {
         const { width, height } = e.nativeEvent.source;
         if (width > 0 && height > 0) setRatio(width / height);
       }}
       style={{
         width: "100%",
-        aspectRatio: ratio ?? 4 / 3,
+        aspectRatio: ratio ?? 2,
         backgroundColor: colors.surface2,
       }}
       resizeMode="cover"
@@ -656,6 +684,7 @@ export default function CommunityScreen() {
             item.body.length > 280 || (item.body.match(/\n/g) || []).length >= 5;
           const isOpen = Boolean(expanded[item.id]);
           const profile = item.id.startsWith("member:");
+          const lyft = isLyftCard(item);
           const identifier = item.body
             .split("\n")
             .map((line) => line.trim())
@@ -799,6 +828,7 @@ export default function CommunityScreen() {
                       fontSize: 16,
                       color: colors.foreground,
                       marginBottom: 4,
+                      textAlign: lyft ? "center" : "left",
                     }}
                   >
                     {item.title.trim()}
@@ -806,15 +836,22 @@ export default function CommunityScreen() {
                 </Pressable>
               ) : null}
 
+              {lyft
+                ? photos.map((photo) => (
+                    <FeedImage key={photo.url} url={mediaUrl(photo.url)} />
+                  ))
+                : null}
+
               {!profile && item.body ? (
                 <Text
                   style={{
                     color: colors.foreground,
-                    lineHeight: 21,
+                    lineHeight: 22,
                     paddingHorizontal: 14,
                     paddingBottom: 8,
+                    textAlign: lyft ? "center" : "left",
                   }}
-                  numberOfLines={longBody && !isOpen ? 5 : undefined}
+                  numberOfLines={longBody && !isOpen ? 8 : undefined}
                 >
                   {item.body}
                 </Text>
@@ -841,9 +878,11 @@ export default function CommunityScreen() {
                 </Pressable>
               ) : null}
 
-              {photos.map((photo) => (
-                <FeedImage key={photo.url} url={mediaUrl(photo.url)} />
-              ))}
+              {lyft
+                ? null
+                : photos.map((photo) => (
+                    <FeedImage key={photo.url} url={mediaUrl(photo.url)} />
+                  ))}
               {videos.map((video) => (
                 <CommunityVideoPlayer
                   key={video.url}
@@ -892,7 +931,15 @@ export default function CommunityScreen() {
                   busy={busyKey === `${item.id}:connect`}
                   onPress={() => toggleConnect(item)}
                 />
-                {profile ? (
+                {lyft ? (
+                  <ActionCell
+                    label={t("community_reserve")}
+                    onPress={() =>
+                      runExclusive(`${item.id}:see`, () => openListing(item))
+                    }
+                  />
+                ) : null}
+                {profile || lyft ? (
                   <ActionCell
                     label={t("community_contact")}
                     disabled={item.isOwner}
@@ -900,7 +947,7 @@ export default function CommunityScreen() {
                     onPress={() => contactMember(item)}
                   />
                 ) : null}
-                {profile ? null : (
+                {profile || lyft ? null : (
                 <>
                 <ActionCell
                   label={t("community_comment_action")}

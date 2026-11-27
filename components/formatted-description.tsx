@@ -8,6 +8,7 @@ type Props = {
   className?: string;
   /** Smaller muted cards - still formats line breaks */
   dense?: boolean;
+  align?: "left" | "center";
 };
 
 /**
@@ -19,13 +20,15 @@ export function FormattedDescription({
   text,
   className = "",
   dense = false,
+  align = "left",
 }: Props) {
   const blocks = parseDescription(text);
   if (blocks.length === 0) return null;
 
+  const alignClass = align === "center" ? "text-center" : "text-left";
   const base = dense
-    ? "text-left text-sm leading-relaxed text-[var(--muted)]"
-    : "text-left text-sm leading-relaxed text-[var(--foreground)]";
+    ? `${alignClass} text-sm leading-relaxed text-[var(--muted)]`
+    : `${alignClass} text-sm leading-relaxed text-[var(--foreground)]`;
 
   return (
     <div className={`${base} space-y-3 [overflow-wrap:anywhere] ${className}`.trim()}>

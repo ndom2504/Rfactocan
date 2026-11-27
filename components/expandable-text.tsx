@@ -11,6 +11,7 @@ type Props = {
   /** Soft cap (lines) — applied via CSS when collapsed */
   maxLines?: number;
   className?: string;
+  align?: "left" | "center";
 };
 
 /**
@@ -22,6 +23,7 @@ export function ExpandableText({
   maxChars = 320,
   maxLines = 5,
   className = "",
+  align = "left",
 }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -40,7 +42,7 @@ export function ExpandableText({
           !open && needsToggle ? "line-clamp-5 overflow-hidden" : undefined
         }
       >
-        <FormattedDescription text={plain} />
+        <FormattedDescription text={plain} align={align} />
       </div>
       {needsToggle && (
         <button
