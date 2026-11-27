@@ -14,17 +14,25 @@ import { getCountryName } from "@/lib/corridors";
 import { TRANSPORT_MODES, transportModeLabel } from "@/lib/transport";
 import { negotiationLabel } from "@/lib/negotiation";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
+import { SpaceTabs } from "@/components/space-tabs";
+import {
+  classifyTripStatus,
+  parseSpaceTab,
+  sumPartnerEarns,
+  type SpaceTab,
+} from "@/lib/booking-space";
 
 type Props = {
-  searchParams: Promise<{ mine?: string; transportMode?: string }>;
+  searchParams: Promise<{ mine?: string; transportMode?: string; tab?: string }>;
 };
 
 export default async function TripsPage({ searchParams }: Props) {
   const user = await getSessionUser();
   if (!user) return null;
   const locale = await getRequestLocale();
-  const { mine, transportMode: modeFilter } = await searchParams;
+  const { mine, transportMode: modeFilter, tab: tabRaw } = await searchParams;
   const mineOnly = mine === "1";
+  const tab = parseSpaceTab(tabRaw);
   const mode =
     modeFilter && ["AIR", "SEA", "RAIL", "ROAD"].includes(modeFilter)
       ? modeFilter
@@ -33,7 +41,7 @@ export default async function TripsPage({ searchParams }: Props) {
   const trips = await prisma.trip.findMany({
     where: {
       ...(mineOnly
-        ? { userId: user.id, status: { not: "CANCELLED" as const } }
+        ? { userId: user.id }
         : { status: "OPEN" as const, AND: [openTripDateWhere()] }),
       ...(mode ? { transportMode: mode as "AIR" | "SEA" | "RAIL" | "ROAD" } : {}),
     },
@@ -59,6 +67,57 @@ export default async function TripsPage({ searchParams }: Props) {
     },
     orderBy: { departAt: "asc" },
   });
+
+  const pendingByTrip = new Map<string, number>();
+  let pendingRequests = 0;
+  let revenue: { currency: string; partnerEarns: number }[] = [];
+  if (mineOnly) {
+    const [pendingGroups, earnRows] = await Promise.all([
+      prisma.booking.groupBy({
+        by: ["tripId"],
+        where: { status: "PROPOSED", trip: { userId: user.id } },
+        _count: { _all: true },
+      }),
+      prisma.booking.findMany({
+        where: {
+          trip: { userId: user.id },
+          status: { notIn: ["REFUSED", "CANCELLED"] },
+        },
+        select: { fareSnapshotJson: true },
+      }),
+    ]);
+    for (const row of pendingGroups) {
+      pendingByTrip.set(row.tripId, row._count._all);
+      pendingRequests += row._count._all;
+    }
+    revenue = sumPartnerEarns(earnRows.map((row) => row.fareSnapshotJson));
+  }
+
+  const listed = mineOnly
+    ? trips.filter((trip) => {
+        const bucket = classifyTripStatus({
+          status: trip.status,
+          archivedAt: trip.archivedAt,
+          pendingCount: pendingByTrip.get(trip.id) ?? 0,
+        });
+        if (tab === "revenue") {
+          return bucket !== "cancelled";
+        }
+        return bucket === tab;
+      })
+    : trips;
+
+  function tripHref(next: { mine?: boolean; tab?: SpaceTab; mode?: string }) {
+    const params = new URLSearchParams();
+    const nextMine = next.mine ?? mineOnly;
+    if (nextMine) params.set("mine", "1");
+    const nextTab = next.tab ?? tab;
+    if (nextMine && nextTab !== "pending") params.set("tab", nextTab);
+    const nextMode = next.mode !== undefined ? next.mode : mode;
+    if (nextMode) params.set("transportMode", nextMode);
+    const q = params.toString();
+    return q ? `/trips?${q}` : "/trips";
+  }
 
   return (
     <div className="space-y-6">
@@ -86,7 +145,7 @@ export default async function TripsPage({ searchParams }: Props) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Link href={mineOnly ? "/trips?mine=1" : "/trips"}>
+        <Link href={tripHref({ mode: "" })}>
           <Badge
             className={
               !mode
@@ -98,9 +157,7 @@ export default async function TripsPage({ searchParams }: Props) {
           </Badge>
         </Link>
         {TRANSPORT_MODES.map((m) => {
-          const href = mineOnly
-            ? `/trips?mine=1&transportMode=${m.code}`
-            : `/trips?transportMode=${m.code}`;
+          const href = tripHref({ mode: m.code });
           const active = mode === m.code;
           return (
             <Link key={m.code} href={href}>
@@ -118,8 +175,29 @@ export default async function TripsPage({ searchParams }: Props) {
         })}
       </div>
 
+      {mineOnly ? (
+        <>
+          <SpaceTabs
+            locale={locale}
+            current={tab}
+            hrefFor={(nextTab) => tripHref({ tab: nextTab })}
+            counts={{ pending: pendingRequests }}
+          />
+          {revenue.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--muted)]">
+              <span>{t(locale, "space_revenue")}:</span>
+              {revenue.map((row) => (
+                <Badge key={row.currency}>
+                  {formatMoney(row.partnerEarns, row.currency)}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
       <div className="grid gap-4">
-        {trips.map((trip) => {
+        {listed.map((trip) => {
           const isOwner = trip.userId === user.id;
           const discussionCount = trip._count.bookings;
           const nego = negotiationLabel({
@@ -225,8 +303,12 @@ export default async function TripsPage({ searchParams }: Props) {
             </Card>
           );
         })}
-        {trips.length === 0 && (
-          <p className="text-sm text-[var(--muted)]">{t(locale, "no_trips")}</p>
+        {listed.length === 0 && (
+          <p className="text-sm text-[var(--muted)]">
+            {trips.length === 0
+              ? t(locale, "no_trips")
+              : t(locale, "space_no_tab_items")}
+          </p>
         )}
       </div>
     </div>

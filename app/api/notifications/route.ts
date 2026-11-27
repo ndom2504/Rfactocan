@@ -10,20 +10,31 @@ export async function GET() {
   }
 
   try {
-    const [items, unread] = await Promise.all([
+    const [items, unread, pendingRequests] = await Promise.all([
       prisma.notification.findMany({
         where: { userId: session.id },
         orderBy: { createdAt: "desc" },
-        take: 30,
+        take: 80,
       }),
       prisma.notification.count({
         where: { userId: session.id, readAt: null },
       }),
+      prisma.booking.count({
+        where: {
+          status: "PROPOSED",
+          trip: { userId: session.id },
+        },
+      }),
     ]);
-    return NextResponse.json({ notifications: items, unread });
+    return NextResponse.json({ notifications: items, unread, pendingRequests });
   } catch (error) {
     console.error("Notifications GET — run prisma/neon-notifications.sql?", error);
-    return NextResponse.json({ notifications: [], unread: 0, pendingMigration: true });
+    return NextResponse.json({
+      notifications: [],
+      unread: 0,
+      pendingRequests: 0,
+      pendingMigration: true,
+    });
   }
 }
 

@@ -79,6 +79,7 @@ const schema = z
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const mine = searchParams.get("mine") === "1";
+  const space = searchParams.get("space") === "1";
   const toCountry = searchParams.get("toCountry") ?? undefined;
   const toCity = searchParams.get("toCity") ?? undefined;
   const modeParam = searchParams.get("transportMode");
@@ -93,8 +94,12 @@ export async function GET(request: Request) {
 
   const trips = await prisma.trip.findMany({
     where: {
-      status: "OPEN",
-      ...(mine && session ? { userId: session.id } : { AND: [openTripDateWhere()] }),
+      ...(mine && session
+        ? {
+            userId: session.id,
+            ...(space ? {} : { status: "OPEN" as const }),
+          }
+        : { status: "OPEN" as const, AND: [openTripDateWhere()] }),
       ...(toCountry ? { toCountry } : {}),
       ...(toCity ? { toCity } : {}),
       ...(transportMode ? { transportMode } : {}),
@@ -114,7 +119,9 @@ export async function GET(request: Request) {
         select: {
           bookings: {
             where: {
-              status: { in: ["PROPOSED", "AWAITING_PAYMENT"] },
+              status: space
+                ? "PROPOSED"
+                : { in: ["PROPOSED", "AWAITING_PAYMENT"] },
             },
           },
         },
@@ -127,6 +134,7 @@ export async function GET(request: Request) {
     trips: trips.map(({ _count, ...trip }) => ({
       ...trip,
       discussionCount: _count.bookings,
+      pendingCount: _count.bookings,
     })),
   });
 }

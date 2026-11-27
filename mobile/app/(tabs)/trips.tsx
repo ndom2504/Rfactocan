@@ -1,14 +1,21 @@
 import { Link, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  ScrollView,
   Text,
   View,
 } from "react-native";
 import { api } from "@/lib/api";
+import {
+  SPACE_TABS,
+  classifyTripStatus,
+  type SpaceTab,
+} from "@/lib/booking-space";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import { Badge, Card, ErrorText, Muted, Screen } from "@/components/ui";
 import { colors } from "@/lib/theme";
 
@@ -23,21 +30,26 @@ type Trip = {
   pricePerKgCad: number;
   currency?: string;
   status: string;
+  archivedAt?: string | null;
+  pendingCount?: number;
+  discussionCount?: number;
   user?: { displayName: string };
 };
 
 export default function TripsScreen() {
+  const { t } = useI18n();
   const router = useRouter();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [mine, setMine] = useState(false);
+  const [tab, setTab] = useState<SpaceTab>("pending");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const q = mine ? "?mine=1" : "";
+      const q = mine ? "?mine=1&space=1" : "";
       const data = await api<{ trips: Trip[] }>(`/api/trips${q}`);
       setTrips(data.trips ?? []);
     } catch (e) {
@@ -53,6 +65,58 @@ export default function TripsScreen() {
     }, [load])
   );
 
+  const visible = useMemo(() => {
+    if (!mine) return trips;
+    return trips.filter((trip) => {
+      const bucket = classifyTripStatus({
+        status: trip.status,
+        archivedAt: trip.archivedAt,
+        pendingCount: trip.pendingCount ?? trip.discussionCount ?? 0,
+      });
+      if (tab === "revenue") return bucket !== "cancelled";
+      return bucket === tab;
+    });
+  }, [mine, tab, trips]);
+
+  const pendingRequests = trips.reduce(
+    (sum, trip) => sum + (trip.pendingCount ?? 0),
+    0
+  );
+
+  function Chip({
+    selected,
+    label,
+    onPress,
+  }: {
+    selected: boolean;
+    label: string;
+    onPress: () => void;
+  }) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={{
+          paddingVertical: 8,
+          paddingHorizontal: 12,
+          borderRadius: 999,
+          backgroundColor: selected ? colors.accent : colors.surface2,
+        }}
+      >
+        <Text style={{ color: selected ? "#fff" : colors.foreground, fontWeight: "600" }}>
+          {label}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  const tabLabel: Record<SpaceTab, string> = {
+    active: t("space_tab_active"),
+    pending: t("space_tab_pending"),
+    confirmed: t("space_tab_confirmed"),
+    cancelled: t("space_tab_cancelled"),
+    revenue: t("space_tab_revenue"),
+  };
+
   return (
     <Screen style={{ paddingBottom: 0 }}>
       <View
@@ -63,32 +127,12 @@ export default function TripsScreen() {
           alignItems: "center",
         }}
       >
-        <Pressable
-          onPress={() => setMine(false)}
-          style={{
-            paddingVertical: 8,
-            paddingHorizontal: 12,
-            borderRadius: 999,
-            backgroundColor: !mine ? colors.accent : colors.surface2,
-          }}
-        >
-          <Text style={{ color: !mine ? "#fff" : colors.foreground }}>
-            Tous
-          </Text>
-        </Pressable>
-        <Pressable
+        <Chip selected={!mine} label={t("space_all")} onPress={() => setMine(false)} />
+        <Chip
+          selected={mine}
+          label={t("space_driver")}
           onPress={() => setMine(true)}
-          style={{
-            paddingVertical: 8,
-            paddingHorizontal: 12,
-            borderRadius: 999,
-            backgroundColor: mine ? colors.accent : colors.surface2,
-          }}
-        >
-          <Text style={{ color: mine ? "#fff" : colors.foreground }}>
-            Mes voyages
-          </Text>
-        </Pressable>
+        />
         <View style={{ flex: 1 }} />
         <Pressable
           onPress={() => router.push("/trip/new")}
@@ -106,16 +150,42 @@ export default function TripsScreen() {
           </Text>
         </Pressable>
       </View>
+      {mine ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+        >
+          {SPACE_TABS.map((key) => (
+            <Chip
+              key={key}
+              selected={tab === key}
+              label={
+                key === "pending" && pendingRequests > 0
+                  ? `${tabLabel[key]} · ${pendingRequests}`
+                  : tabLabel[key]
+              }
+              onPress={() => setTab(key)}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
       <ErrorText>{error}</ErrorText>
       {loading ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
       ) : (
         <FlatList
-          data={trips}
+          data={visible}
           keyExtractor={(item) => item.id}
           refreshing={loading}
           onRefresh={load}
-          ListEmptyComponent={<Muted>Aucun voyage pour le moment.</Muted>}
+          ListEmptyComponent={
+            <Muted>
+              {trips.length === 0
+                ? "Aucun voyage pour le moment."
+                : t("space_no_tab_items")}
+            </Muted>
+          }
           renderItem={({ item }) => (
             <Link href={`/trip/${item.id}`} asChild>
               <Pressable>
@@ -131,10 +201,7 @@ export default function TripsScreen() {
                   </Text>
                   <Muted>
                     {formatDate(item.departAt)} · {item.weightKg} kg ·{" "}
-                    {formatMoney(
-                      item.pricePerKgCad,
-                      item.currency || "CAD"
-                    )}
+                    {formatMoney(item.pricePerKgCad, item.currency || "CAD")}
                     /kg
                   </Muted>
                   {item.user?.displayName ? (

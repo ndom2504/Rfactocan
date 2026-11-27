@@ -12,6 +12,7 @@ import { isStripeConfigured } from "@/lib/stripe";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
 import { parseQuoteFromText } from "@/lib/quote";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
+import { sumPartnerEarns } from "@/lib/booking-space";
 
 const createSchema = z.object({
   requestId: z.string().min(1),
@@ -73,7 +74,29 @@ export async function GET(request: Request) {
     orderBy: { updatedAt: "desc" },
   });
 
-  return NextResponse.json({ bookings });
+  const [pendingRequests, earnRows] = await Promise.all([
+    prisma.booking.count({
+      where: {
+        status: "PROPOSED",
+        trip: { userId: session.id },
+      },
+    }),
+    prisma.booking.findMany({
+      where: {
+        trip: { userId: session.id },
+        status: { notIn: ["REFUSED", "CANCELLED"] },
+      },
+      select: { fareSnapshotJson: true },
+    }),
+  ]);
+
+  return NextResponse.json({
+    bookings,
+    space: {
+      pendingRequests,
+      revenue: sumPartnerEarns(earnRows.map((row) => row.fareSnapshotJson)),
+    },
+  });
 }
 
 export async function POST(request: Request) {

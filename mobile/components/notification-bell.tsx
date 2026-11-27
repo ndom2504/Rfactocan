@@ -12,6 +12,11 @@ import { api } from "@/lib/api";
 import { formatRelativeTime } from "@/lib/format";
 import { hrefToExpoRoute, onPushReceived } from "@/lib/push";
 import { useI18n } from "@/lib/i18n";
+import {
+  SPACE_TABS,
+  notificationMatchesFilter,
+  type NotifFilter,
+} from "@/lib/booking-space";
 import { colors } from "@/lib/theme";
 
 type Item = {
@@ -30,14 +35,19 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [unread, setUnread] = useState(0);
+  const [pendingRequests, setPendingRequests] = useState(0);
+  const [filter, setFilter] = useState<NotifFilter>("all");
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ notifications?: Item[]; unread?: number }>(
-        "/api/notifications"
-      );
+      const data = await api<{
+        notifications?: Item[];
+        unread?: number;
+        pendingRequests?: number;
+      }>("/api/notifications");
       setItems(data.notifications ?? []);
       setUnread(data.unread ?? 0);
+      setPendingRequests(data.pendingRequests ?? 0);
     } catch {
       /* ignore */
     }
@@ -140,6 +150,9 @@ export function NotificationBell() {
               }}
             >
               {t("notifications")}
+              {pendingRequests > 0
+                ? ` · ${t("space_pending_requests")} ${pendingRequests}`
+                : ""}
             </Text>
             {unread > 0 ? (
               <Pressable onPress={() => void markRead()}>
@@ -155,7 +168,59 @@ export function NotificationBell() {
               </Pressable>
             )}
           </View>
-          {items.length === 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              gap: 8,
+              paddingHorizontal: 16,
+              paddingBottom: 8,
+            }}
+          >
+            {(["all", "unread", ...SPACE_TABS] as NotifFilter[]).map((key) => {
+              const selected = filter === key;
+              const label =
+                key === "all"
+                  ? t("notif_tab_all")
+                  : key === "unread"
+                    ? t("notif_tab_unread")
+                    : t(
+                        (
+                          {
+                            active: "space_tab_active",
+                            pending: "space_tab_pending",
+                            confirmed: "space_tab_confirmed",
+                            cancelled: "space_tab_cancelled",
+                            revenue: "space_tab_revenue",
+                          } as const
+                        )[key]
+                      );
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => setFilter(key)}
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    borderRadius: 999,
+                    backgroundColor: selected ? colors.accent : colors.surface2,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: selected ? "#fff" : colors.foreground,
+                      fontWeight: "600",
+                      fontSize: 12,
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {items.filter((n) => notificationMatchesFilter(n, filter)).length ===
+          0 ? (
             <Text
               style={{
                 color: colors.muted,
@@ -163,11 +228,15 @@ export function NotificationBell() {
                 marginTop: 12,
               }}
             >
-              {t("no_notifications")}
+              {items.length === 0
+                ? t("no_notifications")
+                : t("space_no_tab_items")}
             </Text>
           ) : (
             <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
-              {items.map((item) => {
+              {items
+                .filter((n) => notificationMatchesFilter(n, filter))
+                .map((item) => {
                 const isUnread = !item.readAt;
                 return (
                   <Pressable

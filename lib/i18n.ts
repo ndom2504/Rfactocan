@@ -1580,6 +1580,21 @@ const dict = {
     // Bookings
     bookings_title: "Réservations",
     bookings_subtitle: "Suivez vos propositions, paiements et livraisons.",
+    space_driver: "Conducteur",
+    space_client: "Client",
+    space_all: "Tous",
+    space_tab_active: "Actives",
+    space_tab_pending: "En attente",
+    space_tab_confirmed: "Confirmées",
+    space_tab_cancelled: "Annulées",
+    space_tab_revenue: "Revenus",
+    space_pending_requests: "Demandes en attente",
+    space_revenue: "Revenus (snapshots)",
+    space_revenue_hint:
+      "Somme des parts partenaire des réservations — ce n’est pas un portefeuille.",
+    space_no_tab_items: "Rien dans cet onglet.",
+    notif_tab_all: "Toutes",
+    notif_tab_unread: "Non lues",
     no_bookings:
       "Aucune réservation. Proposez un voyageur depuis une demande, ou postulez depuis un voyage.",
     to_pay: "À payer",
@@ -3472,6 +3487,21 @@ const dict = {
 
     bookings_title: "Bookings",
     bookings_subtitle: "Track proposals, payments and deliveries.",
+    space_driver: "Driver",
+    space_client: "Client",
+    space_all: "All",
+    space_tab_active: "Active",
+    space_tab_pending: "Pending",
+    space_tab_confirmed: "Confirmed",
+    space_tab_cancelled: "Cancelled",
+    space_tab_revenue: "Revenue",
+    space_pending_requests: "Pending requests",
+    space_revenue: "Revenue (snapshots)",
+    space_revenue_hint:
+      "Sum of partner shares from booking snapshots — this is not a wallet.",
+    space_no_tab_items: "Nothing in this tab.",
+    notif_tab_all: "All",
+    notif_tab_unread: "Unread",
     no_bookings:
       "No bookings. Propose a traveler from a request, or apply from a trip.",
     to_pay: "To pay",

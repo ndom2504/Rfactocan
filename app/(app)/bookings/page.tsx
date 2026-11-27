@@ -6,16 +6,36 @@ import { t, bookingStatusLabel } from "@/lib/i18n";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatKg } from "@/lib/utils";
+import { SpaceTabs } from "@/components/space-tabs";
+import {
+  classifyBookingStatus,
+  parseSpaceTab,
+  sumPartnerEarns,
+  type SpaceTab,
+} from "@/lib/booking-space";
+import { formatDate, formatKg, formatMoney } from "@/lib/utils";
 
-export default async function BookingsPage() {
+type Props = {
+  searchParams: Promise<{ as?: string; tab?: string }>;
+};
+
+export default async function BookingsPage({ searchParams }: Props) {
   const user = await getSessionUser();
   if (!user) return null;
   const locale = await getRequestLocale();
+  const { as: asRaw, tab: tabRaw } = await searchParams;
+  const as =
+    asRaw === "sender" || asRaw === "traveler" ? asRaw : "all";
+  const tab = parseSpaceTab(tabRaw);
 
   const bookings = await prisma.booking.findMany({
     where: {
-      OR: [{ senderId: user.id }, { trip: { userId: user.id } }],
+      OR: [
+        ...(as === "sender" || as === "all" ? [{ senderId: user.id }] : []),
+        ...(as === "traveler" || as === "all"
+          ? [{ trip: { userId: user.id } }]
+          : []),
+      ],
     },
     include: {
       request: true,
@@ -30,6 +50,45 @@ export default async function BookingsPage() {
     orderBy: { updatedAt: "desc" },
   });
 
+  const [pendingRequests, earnRows] = await Promise.all([
+    prisma.booking.count({
+      where: { status: "PROPOSED", trip: { userId: user.id } },
+    }),
+    prisma.booking.findMany({
+      where: {
+        trip: { userId: user.id },
+        status: { notIn: ["REFUSED", "CANCELLED"] },
+      },
+      select: { fareSnapshotJson: true },
+    }),
+  ]);
+  const revenue = sumPartnerEarns(earnRows.map((row) => row.fareSnapshotJson));
+
+  const counts: Partial<Record<SpaceTab, number>> = {
+    pending: pendingRequests,
+  };
+  const visible = bookings.filter((b) => {
+    const bucket = classifyBookingStatus(b.status);
+    if (tab === "revenue") {
+      return (
+        b.trip.userId === user.id &&
+        bucket !== "cancelled" &&
+        Boolean(b.fareSnapshotJson)
+      );
+    }
+    return bucket === tab;
+  });
+
+  function href(next: { as?: string; tab?: SpaceTab }) {
+    const params = new URLSearchParams();
+    const nextAs = next.as ?? as;
+    const nextTab = next.tab ?? tab;
+    if (nextAs !== "all") params.set("as", nextAs);
+    if (nextTab !== "pending") params.set("tab", nextTab);
+    const q = params.toString();
+    return q ? `/bookings?${q}` : "/bookings";
+  }
+
   return (
     <div className="space-y-6" data-tour="bookings">
       <div>
@@ -38,8 +97,71 @@ export default async function BookingsPage() {
         </h1>
         <p className="text-[var(--muted)]">{t(locale, "bookings_subtitle")}</p>
       </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Link href={href({ as: "all" })}>
+          <Badge
+            className={
+              as === "all"
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--surface-2)] text-[var(--foreground)]"
+            }
+          >
+            {t(locale, "space_all")}
+          </Badge>
+        </Link>
+        <Link href={href({ as: "traveler" })}>
+          <Badge
+            className={
+              as === "traveler"
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--surface-2)] text-[var(--foreground)]"
+            }
+          >
+            {t(locale, "space_driver")}
+          </Badge>
+        </Link>
+        <Link href={href({ as: "sender" })}>
+          <Badge
+            className={
+              as === "sender"
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--surface-2)] text-[var(--foreground)]"
+            }
+          >
+            {t(locale, "space_client")}
+          </Badge>
+        </Link>
+        {pendingRequests > 0 ? (
+          <Badge className="bg-[var(--highlight)] text-white">
+            {t(locale, "space_pending_requests")} · {pendingRequests}
+          </Badge>
+        ) : null}
+      </div>
+
+      <SpaceTabs
+        locale={locale}
+        current={tab}
+        hrefFor={(nextTab) => href({ tab: nextTab })}
+        counts={counts}
+      />
+
+      {revenue.length > 0 ? (
+        <Card>
+          <CardTitle className="text-base">{t(locale, "space_revenue")}</CardTitle>
+          <CardDescription>{t(locale, "space_revenue_hint")}</CardDescription>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {revenue.map((row) => (
+              <Badge key={row.currency}>
+                {formatMoney(row.partnerEarns, row.currency)}
+              </Badge>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       <div className="space-y-3">
-        {bookings.map((b) => {
+        {visible.map((b) => {
           const role =
             b.senderId === user.id
               ? t(locale, "sender")
@@ -87,9 +209,11 @@ export default async function BookingsPage() {
             </Card>
           );
         })}
-        {bookings.length === 0 && (
+        {visible.length === 0 && (
           <p className="text-sm text-[var(--muted)]">
-            {t(locale, "no_bookings")}
+            {bookings.length === 0
+              ? t(locale, "no_bookings")
+              : t(locale, "space_no_tab_items")}
           </p>
         )}
       </div>
