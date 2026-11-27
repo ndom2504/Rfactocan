@@ -126,8 +126,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const scheduleChanged =
       body.departAt !== undefined &&
       new Date(body.departAt).getTime() !== trip.departAt.getTime();
-    const cancelledNow =
-      body.status === "CANCELLED" && trip.status !== "CANCELLED";
+    const cancelledNow = body.status === "CANCELLED";
     const updated = await prisma.trip.update({
       where: { id },
       data: {

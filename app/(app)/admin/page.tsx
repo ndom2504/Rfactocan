@@ -178,13 +178,14 @@ type AdminData = {
     status: string;
     paymentExpiresAt: string | null;
     updatedAt: string;
+    seatsCount?: number;
     sender: { displayName: string; email: string };
     request: {
       fromCity: string;
       toCity: string;
       weightKg: number;
       status: string;
-    };
+    } | null;
     trip: {
       fromCity: string;
       toCity: string;
@@ -1038,7 +1039,9 @@ export default function AdminPage() {
                 </CardTitle>
                 <CardDescription>
                   {b.sender.displayName} ↔ {b.trip.user.displayName} ·{" "}
-                  {b.request?.weightKg ?? b.seatsCount ?? 1} kg
+                  {b.request
+                    ? `${b.request.weightKg} kg`
+                    : `${b.seatsCount ?? 1} pl.`}
                   {b.payment
                     ? ` · ${formatCents(b.payment.amountCadCents, b.payment.currency)}`
                     : ""}

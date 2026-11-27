@@ -126,7 +126,7 @@ export function mergePricingConfig(raw: unknown): PricingConfig {
         perKmCad: num(r.perKmCad, 0),
       };
     })
-    .filter((row): row is ParcelCategory => Boolean(row) && row.maxKg > 0);
+    .filter((row): row is ParcelCategory => row != null && row.maxKg > 0);
 
   const partnerCourse = num(course.partnerShare, DEFAULT_PRICING.course.partnerShare);
   const rfactoCourse = num(course.rfactoShare, DEFAULT_PRICING.course.rfactoShare);
