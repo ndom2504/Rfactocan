@@ -1,0 +1,67 @@
+"use client";
+
+import { formatMoney } from "@/lib/utils";
+import { useI18n } from "@/components/locale-provider";
+import type { QuoteBreakdown } from "@/lib/quote";
+
+export function QuoteCard({
+  quote,
+  perspective,
+  kind,
+}: {
+  quote: QuoteBreakdown | null;
+  perspective: "partner" | "client";
+  kind: "colis" | "course";
+}) {
+  const { t, locale } = useI18n();
+  if (!quote) {
+    return (
+      <p className="rounded-lg border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--muted)]">
+        {t("quote_need_route")}
+      </p>
+    );
+  }
+  const loc = locale === "en" ? "en-CA" : "fr-CA";
+  const money = (n: number) => formatMoney(n, quote.currency, loc);
+  const takePct = Math.round(quote.takeRate * 100);
+  return (
+    <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+      <p className="text-sm font-semibold">{t("quote_title")}</p>
+      <p className="text-2xl font-semibold tracking-tight">
+        {money(quote.clientPays)}
+      </p>
+      <ul className="space-y-1 text-sm text-[var(--muted)]">
+        <li>
+          {perspective === "partner"
+            ? t("quote_client_pays")
+            : t("quote_you_pay")}
+          {": "}
+          <strong className="text-[var(--foreground)]">
+            {money(quote.clientPays)}
+          </strong>
+        </li>
+        <li>
+          {perspective === "partner"
+            ? kind === "course"
+              ? t("quote_you_earn_driver")
+              : t("quote_you_earn_carry")
+            : kind === "course"
+              ? t("quote_driver_gets")
+              : t("quote_carrier_gets")}
+          {": "}
+          <strong className="text-[var(--foreground)]">
+            {money(quote.partnerEarns)}
+          </strong>
+        </li>
+        <li>
+          {t("quote_rfacto").replace("{pct}", String(takePct))}
+          {": "}
+          <strong className="text-[var(--foreground)]">
+            {money(quote.rfactoFee)}
+          </strong>
+        </li>
+      </ul>
+      <p className="text-xs text-[var(--muted)]">{t("quote_hint")}</p>
+    </div>
+  );
+}

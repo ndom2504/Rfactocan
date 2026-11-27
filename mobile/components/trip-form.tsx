@@ -15,12 +15,10 @@ import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import {
-  TRANSPORT_MODES,
-  defaultTransportType,
   maxWeightForMode,
   normalizeTransportMode,
   normalizeTransportType,
-  transportTypesForMode,
+  roadTypesForLyft,
   type TransportMode,
 } from "@/lib/transport";
 import {
@@ -38,6 +36,8 @@ import {
 import { encodeLyftText, type LyftKind } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
+import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
+import { QuoteCard } from "@/components/quote-card";
 
 export type TripFormPayload = {
   fromCountry: string;
@@ -141,11 +141,7 @@ export function TripForm({
   const [carrierType, setCarrierType] = useState<CarrierType>(
     parsed.commercial ? "commercial" : "particulier"
   );
-  const [transportMode, setTransportMode] = useState<TransportMode>(
-    lyftKind === "course"
-      ? "ROAD"
-      : normalizeTransportMode(initial?.transportMode ?? "ROAD")
-  );
+  const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
   const [transportType, setTransportType] = useState(
     normalizeTransportType(
       normalizeTransportMode(initial?.transportMode),
@@ -223,8 +219,29 @@ export function TripForm({
 
   const needsVehicle = carrierType === "particulier" && transportMode === "ROAD";
   const needsCommercial = carrierType === "commercial";
-  const typeOptions = transportTypesForMode(transportMode);
+  const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const maxKg = maxWeightForMode(transportMode);
+  const quote = useMemo(() => {
+    if (!route?.distanceKm || !route.durationMin) return null;
+    return computeQuote({
+      kind: isRide ? "course" : "colis",
+      carrierType,
+      transportType,
+      fromCountry: route.from.country,
+      toCountry: route.to.country,
+      currency,
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      units: Number(weightKg.replace(",", ".")) || 1,
+    });
+  }, [
+    route,
+    isRide,
+    carrierType,
+    transportType,
+    currency,
+    weightKg,
+  ]);
 
   useEffect(() => {
     if (mode !== "create") return;
@@ -234,11 +251,6 @@ export function TripForm({
   useEffect(() => {
     setCurrency(resolveCheckoutCurrency(fromCountry, toCountry));
   }, [fromCountry, toCountry]);
-
-  function changeMode(next: TransportMode) {
-    setTransportMode(next);
-    setTransportType(defaultTransportType(next));
-  }
 
   async function pickVehiclePhoto() {
     setError("");
@@ -320,11 +332,11 @@ export function TripForm({
       setError(t("trip_weight_max").replace("{max}", String(maxKg)));
       return;
     }
-    const price = Number(pricePerKgCad.replace(",", "."));
-    if (!Number.isFinite(price) || price <= 0) {
-      setError(t("trip_need_price"));
+    if (!quote) {
+      setError(t("quote_need_route"));
       return;
     }
+    const price = quote.listedUnitPrice;
     if (!isRide && acceptedGoods.trim().length < 2) {
       setError(t("trip_need_goods"));
       return;
@@ -368,6 +380,7 @@ export function TripForm({
       role: isRide ? "driver" : "carry",
     });
     encoded = encodeNotesWithRoute(encoded, useExactRoute ? route : null) ?? encoded;
+    encoded = encodeNotesWithQuote(encoded, quote) ?? encoded;
 
     await onSubmit({
       fromCountry: from,
@@ -385,7 +398,7 @@ export function TripForm({
         ? acceptedGoods.trim() || "Passagers"
         : acceptedGoods.trim(),
       notes: encoded,
-      priceNegotiable,
+      priceNegotiable: false,
     });
   }
 
@@ -423,18 +436,8 @@ export function TripForm({
           marginBottom: 6,
         }}
       >
-        {t("transport_mode")}
+        {t("transport_type")}
       </Text>
-      <ChipRow>
-        {TRANSPORT_MODES.map((m) => (
-          <Chip
-            key={m.code}
-            label={locale === "en" ? m.labelEn : m.labelFr}
-            selected={transportMode === m.code}
-            onPress={() => changeMode(m.code)}
-          />
-        ))}
-      </ChipRow>
       <ChipRow>
         {typeOptions.map((opt) => (
           <Chip
@@ -592,11 +595,10 @@ export function TripForm({
           ? "1 à 8 places"
           : t("trip_weight_max").replace("{max}", String(maxKg))}
       </Muted>
-      <Field
-        label={isRide ? t("lyft_price_seat") : t("price_per_kg")}
-        keyboardType="decimal-pad"
-        value={pricePerKgCad}
-        onChangeText={setPricePerKgCad}
+      <QuoteCard
+        quote={quote}
+        perspective="partner"
+        kind={isRide ? "course" : "colis"}
       />
       <Text
         style={{
@@ -618,32 +620,6 @@ export function TripForm({
           />
         ))}
       </ChipRow>
-
-      <Text
-        style={{
-          color: colors.foreground,
-          fontWeight: "600",
-          marginTop: 8,
-          marginBottom: 6,
-        }}
-      >
-        {t("price_policy")}
-      </Text>
-      <ChipRow>
-        <Chip
-          label={t("price_fixed")}
-          selected={!priceNegotiable}
-          onPress={() => setPriceNegotiable(false)}
-        />
-        <Chip
-          label={t("price_negotiable")}
-          selected={priceNegotiable}
-          onPress={() => setPriceNegotiable(true)}
-        />
-      </ChipRow>
-      <Muted>
-        {priceNegotiable ? t("price_negotiable_hint") : t("price_fixed_hint")}
-      </Muted>
 
       {isRide ? null : (
       <Field

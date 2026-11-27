@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
 import { Chip, ChipRow } from "@/components/chip";
 import { CountryCityFields } from "@/components/geo-fields";
@@ -7,6 +7,10 @@ import { api } from "@/lib/api";
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
+import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
+import { QuoteCard } from "@/components/quote-card";
+import { roadTypesForLyft } from "@/lib/transport";
+import { resolveCheckoutCurrency } from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
 import {
   JOB_EXPERIENCE_LEVELS,
@@ -39,7 +43,23 @@ export default function NewRequestScreen() {
         : "send";
 
   const [route, setRoute] = useState<RoutePath | null>(null);
-  const [weightKg, setWeightKg] = useState("5");
+  const [weightKg, setWeightKg] = useState(isRide ? "2" : "5");
+  const [transportType, setTransportType] = useState("CAR");
+  const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
+  const requestQuote = useMemo(() => {
+    if (!route?.distanceKm || !route.durationMin) return null;
+    return computeQuote({
+      kind: isRide ? "course" : "colis",
+      carrierType: "particulier",
+      transportType,
+      fromCountry: route.from.country,
+      toCountry: route.to.country,
+      currency: resolveCheckoutCurrency(route.from.country, route.to.country),
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      units: Number(weightKg.replace(",", ".")) || 1,
+    });
+  }, [route, isRide, transportType, weightKg]);
   const [description, setDescription] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [jobSector, setJobSector] = useState<(typeof JOB_SECTORS)[number]["id"]>(
@@ -63,6 +83,11 @@ export default function NewRequestScreen() {
         setLoading(false);
         return;
       }
+      if (!requestQuote) {
+        setError(t("quote_need_route"));
+        setLoading(false);
+        return;
+      }
       const data = await api<{ request: { id: string } }>("/api/requests", {
         method: "POST",
         body: JSON.stringify({
@@ -73,21 +98,26 @@ export default function NewRequestScreen() {
           toCountry: route.to.country,
           toCity: route.to.city,
           weightKg: Number(weightKg),
+          transportMode: "ROAD",
+          transportType,
           description:
-            encodeNotesWithRoute(
-              encodeLyftText(
-                description.trim() || (isRide ? "Course passager" : "Colis"),
-                {
-                  kind: isRide ? "course" : "colis",
-                  role:
-                    orderSide === "ride"
-                      ? "passenger"
-                      : orderSide === "receive"
-                        ? "receive"
-                        : "send",
-                }
+            encodeNotesWithQuote(
+              encodeNotesWithRoute(
+                encodeLyftText(
+                  description.trim() || (isRide ? "Course passager" : "Colis"),
+                  {
+                    kind: isRide ? "course" : "colis",
+                    role:
+                      orderSide === "ride"
+                        ? "passenger"
+                        : orderSide === "receive"
+                          ? "receive"
+                          : "send",
+                  }
+                ),
+                route
               ),
-              route
+              requestQuote
             ) ?? "",
           urgency: "NORMAL",
         }),
@@ -231,6 +261,16 @@ export default function NewRequestScreen() {
                   ? t("new_request_course_subtitle")
                   : "Décrivez le colis à envoyer ou à recevoir."}
               </Muted>
+              <ChipRow>
+                {typeOptions.map((opt) => (
+                  <Chip
+                    key={opt.code}
+                    label={locale === "en" ? opt.labelEn : opt.labelFr}
+                    selected={transportType === opt.code}
+                    onPress={() => setTransportType(opt.code)}
+                  />
+                ))}
+              </ChipRow>
               <RouteMapPicker
                 onChange={setRoute}
                 pickupLabel={
@@ -238,6 +278,11 @@ export default function NewRequestScreen() {
                     ? t("map_dropoff")
                     : t("map_pickup")
                 }
+              />
+              <QuoteCard
+                quote={requestQuote}
+                perspective="client"
+                kind={isRide ? "course" : "colis"}
               />
               <Field
                 label={isRide ? t("lyft_seats") : "Poids (kg)"}

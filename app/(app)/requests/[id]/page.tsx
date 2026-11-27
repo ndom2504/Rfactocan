@@ -31,6 +31,8 @@ import {
   stripRouteText,
 } from "@/lib/route-geo";
 import { stripLyftText } from "@/lib/lyft";
+import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
+import { QuoteCard } from "@/components/quote-card";
 
 type TripMatch = {
   kind?: "trip";
@@ -264,6 +266,7 @@ export default function RequestDetailPage({
     meLoaded && Boolean(meId) && !isOwner && needType === "PARCEL";
   const isJob = needType === "JOB_SEEK" || needType === "JOB_OFFER";
   const parcelRoute = parseRouteFromText(request.description);
+  const fare = parseQuoteFromText(request.description);
 
   const title = isJob
     ? `${request.jobTitle || t("job_title")} · ${request.toCity}`
@@ -351,8 +354,17 @@ export default function RequestDetailPage({
                 <RoutePreview route={parcelRoute} />
               </div>
             ) : null}
+            {fare ? (
+              <div className="mt-4">
+                <QuoteCard
+                  quote={fare}
+                  perspective={isOwner ? "client" : "partner"}
+                  kind={request.orderSide === "ride" ? "course" : "colis"}
+                />
+              </div>
+            ) : null}
             <p className="mt-4 text-sm leading-relaxed">
-              {stripRouteText(stripLyftText(request.description))}
+              {stripQuoteText(stripRouteText(stripLyftText(request.description)))}
             </p>
             {isJob && request.jobCvUrl && (
               <p className="mt-3">

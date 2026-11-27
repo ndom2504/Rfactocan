@@ -46,12 +46,29 @@ export function currencyForCountry(country?: string | null): MoneyCurrency {
   return COUNTRY_CURRENCY[code] ?? "CAD";
 }
 
+const RATE_VS_CAD: Record<MoneyCurrency, number> = {
+  CAD: 1,
+  USD: 0.74,
+  EUR: 0.68,
+  XOF: 450,
+  XAF: 450,
+};
+
 export function resolveCheckoutCurrency(
   fromCountry: string,
   toCountry: string
 ): MoneyCurrency {
   if (toCountry?.trim()) return currencyForCountry(toCountry);
   return currencyForCountry(fromCountry);
+}
+
+export function convertAmount(
+  amount: number,
+  from: MoneyCurrency,
+  to: MoneyCurrency
+) {
+  if (from === to) return amount;
+  return (amount / RATE_VS_CAD[from]) * RATE_VS_CAD[to];
 }
 
 export function normalizeCurrency(value?: string | null): MoneyCurrency | null {

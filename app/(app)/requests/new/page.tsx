@@ -28,7 +28,14 @@ import {
   type ServiceCategoryId,
 } from "@/lib/services-catalog";
 import { SHOP_CATEGORIES } from "@/lib/shops-catalog";
-import type { TransportMode } from "@/lib/transport";
+import { roadTypesForLyft, type TransportMode } from "@/lib/transport";
+import { resolveCheckoutCurrency } from "@/lib/currency";
+import {
+  computeQuote,
+  encodeNotesWithQuote,
+  type QuoteUrgency,
+} from "@/lib/quote";
+import { QuoteCard } from "@/components/quote-card";
 import { getCities } from "@/lib/corridors";
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
@@ -73,7 +80,28 @@ function NewRequestForm() {
   );
   const isRide = params.get("intent") === "course";
   const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
+  const [transportType, setTransportType] = useState("CAR");
+  const [units, setUnits] = useState(isRide ? "2" : "5");
+  const [parcelUrgency, setParcelUrgency] = useState<QuoteUrgency>("NORMAL");
   const [route, setRoute] = useState<RoutePath | null>(null);
+  const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
+    (opt) => opt.code
+  );
+  const requestQuote = useMemo(() => {
+    if (!route?.distanceKm || !route.durationMin) return null;
+    return computeQuote({
+      kind: isRide ? "course" : "colis",
+      carrierType: "particulier",
+      transportType,
+      fromCountry: route.from.country,
+      toCountry: route.to.country,
+      currency: resolveCheckoutCurrency(route.from.country, route.to.country),
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      units: Number(units.replace(",", ".")) || 1,
+      urgency: parcelUrgency,
+    });
+  }, [route, isRide, transportType, units, parcelUrgency]);
   const [serviceCategory, setServiceCategory] = useState<string>(
     SERVICE_NEED_CATEGORIES[0]?.id ?? "hebergement"
   );
@@ -215,17 +243,25 @@ function NewRequestForm() {
         setError(t("map_need_route"));
         return;
       }
+      if (!requestQuote) {
+        setLoading(false);
+        setError(t("quote_need_route"));
+        return;
+      }
       const description =
-        encodeNotesWithRoute(
-          encodeLyftText(String(fd.get("description") || ""), {
-            kind: isRide ? "course" : "colis",
-            role: isRide
-              ? "passenger"
-              : orderIntent === "recevoir"
-                ? "receive"
-                : "send",
-          }),
-          route
+        encodeNotesWithQuote(
+          encodeNotesWithRoute(
+            encodeLyftText(String(fd.get("description") || ""), {
+              kind: isRide ? "course" : "colis",
+              role: isRide
+                ? "passenger"
+                : orderIntent === "recevoir"
+                  ? "receive"
+                  : "send",
+            }),
+            route
+          ),
+          requestQuote
         ) ?? "";
       payload = {
         needType: "PARCEL",
@@ -238,9 +274,9 @@ function NewRequestForm() {
         fromCity: route.from.city,
         toCountry: route.to.country,
         toCity: route.to.city,
-        weightKg: Number(fd.get("weightKg")),
+        weightKg: Number(units.replace(",", ".")),
         description,
-        urgency: String(fd.get("urgency")),
+        urgency: parcelUrgency,
         declaredValue: fd.get("declaredValue")
           ? Number(fd.get("declaredValue"))
           : undefined,
@@ -375,14 +411,16 @@ function NewRequestForm() {
               </p>
             </div>
             ) : null}
-            <input type="hidden" name="transportMode" value={isRide ? "ROAD" : transportMode} />
-            {isRide ? null : (
             <TransportFields
-              transportMode={transportMode}
+              transportMode="ROAD"
+              transportType={transportType}
               onModeChange={setTransportMode}
+              onTypeChange={setTransportType}
+              allowedModes={["ROAD"]}
+              allowedTypes={lyftVehicleTypes}
+              hideModeSelect
               showCarrierDetails={false}
             />
-            )}
             <RouteMapPicker
               onChange={setRoute}
               pickupLabel={
@@ -403,12 +441,21 @@ function NewRequestForm() {
                   step={isRide ? "1" : "0.5"}
                   min={isRide ? "1" : "0.5"}
                   max={isRide ? 8 : undefined}
+                  value={units}
+                  onChange={(e) => setUnits(e.target.value)}
                   required
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="urgency">{t("urgency")}</Label>
-                <Select id="urgency" name="urgency" defaultValue="NORMAL">
+                <Select
+                  id="urgency"
+                  name="urgency"
+                  value={parcelUrgency}
+                  onChange={(e) =>
+                    setParcelUrgency(e.target.value as QuoteUrgency)
+                  }
+                >
                   <option value="LOW">{urgency("LOW")}</option>
                   <option value="NORMAL">{urgency("NORMAL")}</option>
                   <option value="HIGH">{urgency("HIGH")}</option>
@@ -417,6 +464,11 @@ function NewRequestForm() {
               </div>
             </div>
             <DateField name="desiredDate" label={t("desired_date")} type="date" />
+            <QuoteCard
+              quote={requestQuote}
+              perspective="client"
+              kind={isRide ? "course" : "colis"}
+            />
             {isRide ? null : (
             <div className="space-y-2">
               <Label htmlFor="declaredValue">{t("declared_value")}</Label>

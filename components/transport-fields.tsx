@@ -25,6 +25,10 @@ type Props = {
   fromAirportCode?: string;
   toAirportCode?: string;
   onModeChange?: (mode: TransportMode) => void;
+  onTypeChange?: (type: string) => void;
+  allowedModes?: TransportMode[];
+  allowedTypes?: string[];
+  hideModeSelect?: boolean;
   /** When false, hide airline/airport detail fields (e.g. Commander form). */
   showCarrierDetails?: boolean;
 };
@@ -39,13 +43,22 @@ export function TransportFields({
   fromAirportCode = "",
   toAirportCode = "",
   onModeChange,
+  onTypeChange,
+  allowedModes,
+  allowedTypes,
+  hideModeSelect = false,
   showCarrierDetails = true,
 }: Props) {
   const { locale, t } = useI18n();
   const [mode, setMode] = useState<TransportMode>(
     (transportMode as TransportMode) || "AIR"
   );
-  const typeOptions = transportTypesForMode(mode);
+  const modeOptions = allowedModes?.length
+    ? TRANSPORT_MODES.filter((m) => allowedModes.includes(m.code))
+    : TRANSPORT_MODES;
+  const typeOptions = transportTypesForMode(mode).filter((opt) =>
+    allowedTypes?.length ? allowedTypes.includes(opt.code) : true
+  );
   const [type, setType] = useState(() =>
     normalizeTransportType(mode, transportType || defaultTransportType(mode))
   );
@@ -114,6 +127,9 @@ export function TransportFields({
 
   return (
     <div className="space-y-4">
+      {hideModeSelect || modeOptions.length <= 1 ? (
+        <input type="hidden" name="transportMode" value={mode} />
+      ) : (
       <div className="space-y-2">
         <Label htmlFor="transportMode">{t("transport_mode")}</Label>
         <Select
@@ -122,7 +138,7 @@ export function TransportFields({
           value={mode}
           onChange={(e) => changeMode(e.target.value as TransportMode)}
         >
-          {TRANSPORT_MODES.map((m) => (
+          {modeOptions.map((m) => (
             <option key={m.code} value={m.code}>
               {locale === "en" ? m.labelEn : m.labelFr}
             </option>
@@ -130,6 +146,7 @@ export function TransportFields({
         </Select>
         <p className="text-xs text-[var(--muted)]">{t("transport_mode_hint")}</p>
       </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="transportType">{t("transport_type")}</Label>
@@ -137,7 +154,10 @@ export function TransportFields({
           id="transportType"
           name="transportType"
           value={type}
-          onChange={(e) => setType(e.target.value)}
+          onChange={(e) => {
+            setType(e.target.value);
+            onTypeChange?.(e.target.value);
+          }}
         >
           {typeOptions.map((opt) => (
             <option key={opt.code} value={opt.code}>

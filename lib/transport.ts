@@ -49,6 +49,16 @@ export const TRANSPORT_TYPES_BY_MODE: Record<
   ],
 };
 
+const ROAD_COURSE_CODES = new Set(["CAR", "VAN", "MOTORCYCLE", "BUS"]);
+
+export function roadTypesForLyft(
+  kind: "colis" | "course"
+): TransportTypeOption[] {
+  const all = TRANSPORT_TYPES_BY_MODE.ROAD;
+  if (kind === "course") return all.filter((t) => ROAD_COURSE_CODES.has(t.code));
+  return all;
+}
+
 export function transportTypesForMode(mode: TransportMode): TransportTypeOption[] {
   return TRANSPORT_TYPES_BY_MODE[mode] ?? TRANSPORT_TYPES_BY_MODE.AIR;
 }

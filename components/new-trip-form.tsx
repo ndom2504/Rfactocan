@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CorridorFields, DateField, combineDateAndTime } from "@/components/corridor-fields";
 import { TransportFields } from "@/components/transport-fields";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,11 @@ import {
   resolveCheckoutCurrency,
   type MoneyCurrency,
 } from "@/lib/currency";
-import { maxWeightForMode, type TransportMode } from "@/lib/transport";
+import {
+  maxWeightForMode,
+  roadTypesForLyft,
+  type TransportMode,
+} from "@/lib/transport";
 import { useI18n } from "@/components/locale-provider";
 import {
   loadUserIntent,
@@ -26,6 +30,11 @@ import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
+import {
+  computeQuote,
+  encodeNotesWithQuote,
+} from "@/lib/quote";
+import { QuoteCard } from "@/components/quote-card";
 
 export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}) {
   const router = useRouter();
@@ -51,7 +60,33 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [companyInsurance, setCompanyInsurance] = useState("");
   const [companyBase, setCompanyBase] = useState("");
   const [route, setRoute] = useState<RoutePath | null>(null);
-  const useExactRoute = isRide || transportMode === "ROAD";
+  const [transportType, setTransportType] = useState("CAR");
+  const [units, setUnits] = useState(isRide ? "3" : "5");
+  const useExactRoute = true;
+  const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
+    (opt) => opt.code
+  );
+  const quote = useMemo(() => {
+    if (!route?.distanceKm || !route.durationMin) return null;
+    return computeQuote({
+      kind: isRide ? "course" : "colis",
+      carrierType,
+      transportType,
+      fromCountry: route.from.country,
+      toCountry: route.to.country,
+      currency,
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      units: Number(units.replace(",", ".")) || 1,
+    });
+  }, [
+    route,
+    isRide,
+    carrierType,
+    transportType,
+    currency,
+    units,
+  ]);
 
   const needsVehicle =
     carrierType === "particulier" && transportMode === "ROAD";
@@ -108,13 +143,11 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
     const toCity = (
       useExactRoute ? route?.to.city ?? "" : String(fd.get("toCity") || "")
     ).trim();
-    const weightKg = Number(fd.get("weightKg"));
-    const pricePerKgCad = Number(fd.get("pricePerKgCad"));
+    const weightKg = Number(units.replace(",", "."));
+    const pricePerKgCad = quote?.listedUnitPrice ?? 0;
     const acceptedGoods = String(fd.get("acceptedGoods") || "").trim();
     const mode = (String(fd.get("transportMode") || transportMode) ||
-      "AIR") as TransportMode;
-    const transportType =
-      String(fd.get("transportType") || "").trim() || undefined;
+      "ROAD") as TransportMode;
     const currencyValue =
       String(fd.get("currency") || currency || "").trim() ||
       resolveCheckoutCurrency(fromCountryValue, toCountryValue);
@@ -171,11 +204,9 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       setError(`Poids max ${maxKg} kg pour ce mode de transport.`);
       return;
     }
-    if (!Number.isFinite(pricePerKgCad) || pricePerKgCad <= 0) {
+    if (!quote || !Number.isFinite(pricePerKgCad) || pricePerKgCad <= 0) {
       setLoading(false);
-      setError(
-        isRide ? "Indiquez un prix par place." : "Indiquez un prix par kg valide."
-      );
+      setError(t("quote_need_route"));
       return;
     }
     if (!isRide && acceptedGoods.length < 2) {
@@ -237,6 +268,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       role: isRide ? "driver" : "carry",
     });
     notes = encodeNotesWithRoute(notes, useExactRoute ? route : null) ?? notes;
+    notes = encodeNotesWithQuote(notes, quote) ?? notes;
 
     const payload = {
       fromCountry: fromCountryValue,
@@ -257,7 +289,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       fromAirportCode:
         String(fd.get("fromAirportCode") || "").trim() || undefined,
       toAirportCode: String(fd.get("toAirportCode") || "").trim() || undefined,
-      priceNegotiable: fd.get("priceNegotiable") === "true",
+      priceNegotiable: false,
     };
 
     try {
@@ -304,17 +336,18 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
           <p className="text-xs text-[var(--muted)]">{t("carrier_hint")}</p>
         </div>
 
-        {isRide ? (
-          <input type="hidden" name="transportMode" value="ROAD" />
-        ) : (
         <TransportFields
           fromCountry={fromCountry}
           toCountry={toCountry}
-          transportMode={transportMode}
+          transportMode="ROAD"
+          transportType={transportType}
           onModeChange={setTransportMode}
+          onTypeChange={setTransportType}
+          allowedModes={["ROAD"]}
+          allowedTypes={lyftVehicleTypes}
+          hideModeSelect
           showCarrierDetails={false}
         />
-        )}
 
         {needsVehicle && (
           <fieldset className="space-y-3 rounded-lg border border-[var(--border)] p-4">
@@ -476,6 +509,8 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
               step={isRide ? "1" : "0.5"}
               min={isRide ? "1" : "0.5"}
               max={isRide ? 8 : maxWeightForMode(transportMode)}
+              value={units}
+              onChange={(e) => setUnits(e.target.value)}
               required
             />
             <p className="text-xs text-[var(--muted)]">
@@ -484,21 +519,19 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
                 : `Max ${maxWeightForMode(transportMode)} kg`}
             </p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="pricePerKgCad">
-              {isRide ? t("lyft_price_seat") : t("price_per_kg")}
-            </Label>
-            <Input
-              id="pricePerKgCad"
-              name="pricePerKgCad"
-              type="number"
-              step="0.5"
-              min="1"
-              required
+          <div className="space-y-2 sm:col-span-2">
+            <QuoteCard
+              quote={quote}
+              perspective="partner"
+              kind={isRide ? "course" : "colis"}
             />
-            <p className="text-xs text-[var(--muted)]">
-              {isRide ? t("lyft_price_seat_hint") : t("price_per_kg_hint")}
-            </p>
+            {quote ? (
+              <input
+                type="hidden"
+                name="pricePerKgCad"
+                value={quote.listedUnitPrice}
+              />
+            ) : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor="currency">{t("currency")}</Label>
@@ -519,40 +552,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
             </p>
           </div>
         </div>
-        <fieldset className="space-y-2 rounded-lg border border-[var(--border)] p-4">
-          <legend className="px-1 text-sm font-medium">
-            {t("price_policy")}
-          </legend>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name="priceNegotiable"
-              value="false"
-              defaultChecked
-              className="mt-1"
-            />
-            <span>
-              <strong>{t("price_fixed")}</strong>
-              <span className="block text-[var(--muted)]">
-                {t("price_fixed_hint")}
-              </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name="priceNegotiable"
-              value="true"
-              className="mt-1"
-            />
-            <span>
-              <strong>{t("price_negotiable")}</strong>
-              <span className="block text-[var(--muted)]">
-                {t("price_negotiable_hint")}
-              </span>
-            </span>
-          </label>
-        </fieldset>
+        <input type="hidden" name="priceNegotiable" value="false" />
         {isRide ? (
           <input type="hidden" name="acceptedGoods" value="Passagers" />
         ) : (

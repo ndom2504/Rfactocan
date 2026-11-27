@@ -28,6 +28,7 @@ import {
   routeLaneLabel,
   stripRouteText,
 } from "@/lib/route-geo";
+import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
 import { toReadableMediaUrl } from "@/lib/storage";
 import { publicContactVerified } from "@/lib/kyc-policy";
 import {
@@ -318,7 +319,8 @@ export async function GET(request: Request) {
     const itemKind = lyftFeedKind(meta);
     if (!wantsMarketplace(kind, itemKind)) continue;
     const route = parseRouteFromText(trip.notes);
-    const rest = stripRouteText(stripLyftText(trip.notes));
+    const rest = stripQuoteText(stripRouteText(stripLyftText(trip.notes)));
+    const fare = parseQuoteFromText(trip.notes);
     const mapAttachment = route
       ? {
           url: mapsPreviewPath(route),
@@ -337,9 +339,11 @@ export async function GET(request: Request) {
       ),
       body: [
         routeLaneLabel(route, trip.fromCity, trip.toCity),
-        meta.kind === "course"
-          ? `${trip.weightKg} place(s) · ${trip.pricePerKgCad} ${trip.currency}`
-          : `${trip.weightKg} kg · ${trip.pricePerKgCad} ${trip.currency}/kg`,
+        fare
+          ? `${fare.clientPays} ${fare.currency}`
+          : meta.kind === "course"
+            ? `${trip.weightKg} place(s) · ${trip.pricePerKgCad} ${trip.currency}`
+            : `${trip.weightKg} kg · ${trip.pricePerKgCad} ${trip.currency}/kg`,
         rest || trip.acceptedGoods,
       ]
         .filter(Boolean)
@@ -374,6 +378,7 @@ export async function GET(request: Request) {
       `${parcel.fromCity}-${parcel.toCity}`
     );
     const route = parseRouteFromText(parcel.description);
+    const fare = parseQuoteFromText(parcel.description);
     const mapAttachment = route
       ? {
           url: mapsPreviewPath(route),
@@ -395,7 +400,8 @@ export async function GET(request: Request) {
         meta.kind === "course"
           ? `${parcel.weightKg} place(s)`
           : `${parcel.weightKg} kg`,
-        stripRouteText(stripLyftText(parcel.description)),
+        fare ? `${fare.clientPays} ${fare.currency}` : null,
+        stripQuoteText(stripRouteText(stripLyftText(parcel.description))),
       ]
         .filter(Boolean)
         .join("\n"),

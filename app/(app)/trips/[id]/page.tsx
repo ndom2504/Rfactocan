@@ -25,6 +25,8 @@ import {
   stripRouteText,
 } from "@/lib/route-geo";
 import { stripLyftText } from "@/lib/lyft";
+import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
+import { QuoteCard } from "@/components/quote-card";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -71,7 +73,10 @@ export default async function TripDetailPage({ params }: Props) {
   });
   const { vehicle, commercial, userNotes } = parseCarrierFromNotes(trip.notes);
   const route = parseRouteFromText(trip.notes);
-  const visibleNotes = stripRouteText(stripLyftText(userNotes));
+  const visibleNotes = stripQuoteText(
+    stripRouteText(stripLyftText(userNotes))
+  );
+  const fare = parseQuoteFromText(trip.notes);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -153,6 +158,17 @@ export default async function TripDetailPage({ params }: Props) {
         {route ? (
           <div className="mt-6">
             <RoutePreview route={route} />
+          </div>
+        ) : null}
+        {fare ? (
+          <div className="mt-4">
+            <QuoteCard
+              quote={fare}
+              perspective={isTripOwner ? "partner" : "client"}
+              kind={
+                trip.acceptedGoods === "Passagers" ? "course" : "colis"
+              }
+            />
           </div>
         ) : null}
 
