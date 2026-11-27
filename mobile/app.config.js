@@ -24,7 +24,9 @@ if (iosUrlScheme) {
   ]);
 }
 
-const mapboxDownloadToken = process.env.MAPBOX_DOWNLOADS_TOKEN?.trim();
+const mapboxDownloadToken = (
+  process.env.MAPBOX_DOWNLOADS_TOKEN || process.env.EAS_TOKEN_MAPBOX || ""
+).trim();
 plugins.push([
   "@rnmapbox/maps",
   {

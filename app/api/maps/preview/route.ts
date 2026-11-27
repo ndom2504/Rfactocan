@@ -1,32 +1,49 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { mapboxAccessToken } from "@/lib/mapbox-server";
-import {
-  mapboxStaticImageUrl,
-  simplifyLine,
-  staticBbox,
-  staticPathOverlay,
-} from "@/lib/mapbox-static";
+import { encodePolyline, fitStaticPolyline } from "@/lib/mapbox-static";
 
-async function drivingLine(
+async function drivingPolyline(
   token: string,
   fromLng: number,
   fromLat: number,
   toLng: number,
-  toLat: number
-): Promise<[number, number][]> {
+  toLat: number,
+  overview: "full" | "simplified"
+): Promise<string> {
   const url = new URL(
     `https://api.mapbox.com/directions/v5/mapbox/driving/${fromLng},${fromLat};${toLng},${toLat}`
   );
   url.searchParams.set("access_token", token);
-  url.searchParams.set("geometries", "geojson");
-  url.searchParams.set("overview", "simplified");
+  url.searchParams.set("geometries", "polyline");
+  url.searchParams.set("overview", overview);
   const res = await fetch(url.toString(), { cache: "no-store" });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
-    routes?: Array<{ geometry?: { coordinates?: [number, number][] } }>;
-  };
-  return data.routes?.[0]?.geometry?.coordinates ?? [];
+  const body = await res.text();
+  if (!res.ok) {
+    console.error("[maps/preview] Directions HTTP", res.status, body.slice(0, 400));
+    return "";
+  }
+  let data: { code?: string; routes?: Array<{ geometry?: unknown }> };
+  try {
+    data = JSON.parse(body) as {
+      code?: string;
+      routes?: Array<{ geometry?: unknown }>;
+    };
+  } catch {
+    console.error("[maps/preview] Directions JSON invalide");
+    return "";
+  }
+  const geometry = data.routes?.[0]?.geometry;
+  if (typeof geometry !== "string" || geometry.length < 2) {
+    console.error("[maps/preview] Directions sans polyline", {
+      status: res.status,
+      code: data.code,
+      routes: data.routes?.length ?? 0,
+      overview,
+    });
+    return "";
+  }
+  return geometry;
 }
 
 export async function GET(request: Request) {
@@ -47,39 +64,58 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Itinéraire incomplet" }, { status: 400 });
   }
 
-  const bbox = staticBbox(fromLng, fromLat, toLng, toLat);
-  const rawLine = await drivingLine(token, fromLng, fromLat, toLng, toLat);
-  const overlays = [
-    staticPathOverlay(
+  let polyline = await drivingPolyline(
+    token,
+    fromLng,
+    fromLat,
+    toLng,
+    toLat,
+    "full"
+  );
+  if (!polyline) {
+    polyline = await drivingPolyline(
+      token,
       fromLng,
       fromLat,
       toLng,
       toLat,
-      simplifyLine(rawLine, 80)
-    ),
-    staticPathOverlay(fromLng, fromLat, toLng, toLat, [
+      "simplified"
+    );
+  }
+  if (!polyline) {
+    polyline = encodePolyline([
       [fromLng, fromLat],
       [toLng, toLat],
-    ]),
-  ];
-
-  let res: Response | null = null;
-  for (const overlay of overlays) {
-    const url = mapboxStaticImageUrl(token, overlay, bbox);
-    if (url.length > 7800) continue;
-    const attempt = await fetch(url, { cache: "no-store" });
-    if (attempt.ok) {
-      res = attempt;
-      break;
-    }
+    ]);
+    console.error("[maps/preview] repli polyline droite (Directions vide)");
   }
-  if (!res) {
+
+  const fitted = fitStaticPolyline(
+    polyline,
+    fromLng,
+    fromLat,
+    toLng,
+    toLat,
+    token
+  );
+  if (!fitted) {
+    console.error("[maps/preview] overlay trop long même après simplification");
     return NextResponse.json({ error: "Carte indisponible" }, { status: 502 });
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+
+  const attempt = await fetch(fitted.url, { cache: "no-store" });
+  if (!attempt.ok) {
+    const err = (await attempt.text().catch(() => "")).slice(0, 400);
+    console.error("[maps/preview] Static Images HTTP", attempt.status, err);
+    return NextResponse.json(
+      { error: "Carte indisponible", status: attempt.status },
+      { status: 502 }
+    );
+  }
+  const buf = Buffer.from(await attempt.arrayBuffer());
   return new NextResponse(buf, {
     headers: {
-      "Content-Type": res.headers.get("content-type") || "image/png",
+      "Content-Type": attempt.headers.get("content-type") || "image/png",
       "Cache-Control": "private, max-age=120",
     },
   });

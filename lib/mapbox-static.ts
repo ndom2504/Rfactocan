@@ -1,4 +1,4 @@
-/** Downsample a GeoJSON line so the Static Images URL stays under the length cap. */
+/** Downsample a GeoJSON line so a fallback overlay stays short. */
 export function simplifyLine(
   coords: [number, number][],
   maxPoints = 70
@@ -23,7 +23,33 @@ function encodeNumber(value: number) {
   return out;
 }
 
-/** Google encoded polyline from GeoJSON [lng, lat] points. */
+function decodeNumber(str: string, index: { i: number }) {
+  let result = 0;
+  let shift = 0;
+  let b: number;
+  do {
+    b = str.charCodeAt(index.i++) - 63;
+    result |= (b & 0x1f) << shift;
+    shift += 5;
+  } while (b >= 0x20);
+  return result & 1 ? ~(result >> 1) : result >> 1;
+}
+
+/** Decode a precision-5 polyline into GeoJSON [lng, lat] points. */
+export function decodePolyline(encoded: string): [number, number][] {
+  const coords: [number, number][] = [];
+  const index = { i: 0 };
+  let lat = 0;
+  let lng = 0;
+  while (index.i < encoded.length) {
+    lat += decodeNumber(encoded, index);
+    lng += decodeNumber(encoded, index);
+    coords.push([lng / 1e5, lat / 1e5]);
+  }
+  return coords;
+}
+
+/** Google encoded polyline (precision 5) from GeoJSON [lng, lat] points. */
 export function encodePolyline(coords: [number, number][]) {
   let lat = 0;
   let lng = 0;
@@ -39,45 +65,64 @@ export function encodePolyline(coords: [number, number][]) {
   return out;
 }
 
+/**
+ * Static Images overlay: encode the polyline once as a URI component.
+ * Do not prefix `enc:` (styles/v1 path overlay) and do not encode the
+ * whole overlay string — that drops the line while pins still render.
+ */
 export function staticPathOverlay(
   fromLng: number,
   fromLat: number,
   toLng: number,
   toLat: number,
-  line: [number, number][]
+  polyline: string
 ) {
-  const fallback: [number, number][] = [
-    [fromLng, fromLat],
-    [toLng, toLat],
-  ];
-  const points = line.length >= 2 ? line : fallback;
-  const encoded = encodePolyline(points);
-  return [
-    `path-5+28541d-0.95(enc:${encoded})`,
-    `pin-s-a+28541d(${fromLng},${fromLat})`,
-    `pin-s-b+d8b24c(${toLng},${toLat})`,
-  ].join(",");
+  const line = polyline.trim();
+  if (!line) {
+    throw new Error("empty_polyline");
+  }
+  const path = `path-6+2563EB-1.0(${encodeURIComponent(line)})`;
+  const start = `pin-s-a+28541d(${fromLng},${fromLat})`;
+  const end = `pin-s-b+d8b24c(${toLng},${toLat})`;
+  return `${path},${start},${end}`;
 }
 
-export function staticBbox(
+export function mapboxStaticImageUrl(token: string, overlay: string) {
+  return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${overlay}/auto/800x400@2x?access_token=${encodeURIComponent(token)}&padding=48`;
+}
+
+const STATIC_URL_MAX = 7800;
+
+/** Prefer the full route; shrink until the Static Images URL fits. */
+export function fitStaticPolyline(
+  polyline: string,
   fromLng: number,
   fromLat: number,
   toLng: number,
-  toLat: number
+  toLat: number,
+  token: string
 ) {
-  const minLon = Math.min(fromLng, toLng);
-  const maxLon = Math.max(fromLng, toLng);
-  const minLat = Math.min(fromLat, toLat);
-  const maxLat = Math.max(fromLat, toLat);
-  const padLon = Math.max(0.045, (maxLon - minLon) * 0.28 || 0.06);
-  const padLat = Math.max(0.035, (maxLat - minLat) * 0.28 || 0.05);
-  return `[${(minLon - padLon).toFixed(5)},${(minLat - padLat).toFixed(5)},${(maxLon + padLon).toFixed(5)},${(maxLat + padLat).toFixed(5)}]`;
-}
-
-export function mapboxStaticImageUrl(
-  token: string,
-  overlay: string,
-  bbox: string
-) {
-  return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${encodeURIComponent(overlay)}/${bbox}/800x400@2x?access_token=${encodeURIComponent(token)}&padding=48`;
+  const candidates = [polyline];
+  const decoded = decodePolyline(polyline);
+  if (decoded.length > 80) {
+    candidates.push(encodePolyline(simplifyLine(decoded, 80)));
+  }
+  if (decoded.length > 40) {
+    candidates.push(encodePolyline(simplifyLine(decoded, 40)));
+  }
+  candidates.push(
+    encodePolyline([
+      [fromLng, fromLat],
+      [toLng, toLat],
+    ])
+  );
+  for (const line of candidates) {
+    if (!line) continue;
+    const overlay = staticPathOverlay(fromLng, fromLat, toLng, toLat, line);
+    const url = mapboxStaticImageUrl(token, overlay);
+    if (url.length <= STATIC_URL_MAX) {
+      return { overlay, url, polyline: line };
+    }
+  }
+  return null;
 }
