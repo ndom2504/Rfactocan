@@ -29,7 +29,6 @@ import {
 } from "@/lib/services-catalog";
 import { SHOP_CATEGORIES } from "@/lib/shops-catalog";
 import { roadTypesForLyft, type TransportMode } from "@/lib/transport";
-import { resolveCheckoutCurrency } from "@/lib/currency";
 import {
   computeQuote,
   encodeNotesWithQuote,
@@ -100,10 +99,7 @@ function NewRequestForm() {
       transportType,
       fromCountry: measured.from.country,
       toCountry: measured.to.country,
-      currency: resolveCheckoutCurrency(
-        measured.from.country,
-        measured.to.country
-      ),
+      currency: "CAD",
       distanceKm: measured.distanceKm ?? 0,
       durationMin: measured.durationMin ?? 1,
       units: Number(units.replace(",", ".")) || 1,

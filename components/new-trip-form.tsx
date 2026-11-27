@@ -10,11 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import {
-  CURRENCY_OPTIONS,
-  resolveCheckoutCurrency,
-  type MoneyCurrency,
-} from "@/lib/currency";
+import { CURRENCY_OPTIONS, type MoneyCurrency } from "@/lib/currency";
 import {
   maxWeightForMode,
   roadTypesForLyft,
@@ -51,9 +47,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [uploading, setUploading] = useState(false);
   const [fromCountry, setFromCountry] = useState("CA");
   const [toCountry, setToCountry] = useState("FR");
-  const [currency, setCurrency] = useState<MoneyCurrency>(() =>
-    resolveCheckoutCurrency("CA", "FR")
-  );
+  const [currency, setCurrency] = useState<MoneyCurrency>("CAD");
   const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
   const [carrierType, setCarrierType] = useState<CarrierType>("particulier");
   const [vehiclePlate, setVehiclePlate] = useState("");
@@ -100,10 +94,6 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   useEffect(() => {
     setCarrierType(loadUserIntent().carrierType);
   }, []);
-
-  useEffect(() => {
-    setCurrency(resolveCheckoutCurrency(fromCountry, toCountry));
-  }, [fromCountry, toCountry]);
 
   async function onUploadVehiclePhoto(file: File) {
     setUploading(true);
@@ -154,8 +144,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
     const mode = (String(fd.get("transportMode") || transportMode) ||
       "ROAD") as TransportMode;
     const currencyValue =
-      String(fd.get("currency") || currency || "").trim() ||
-      resolveCheckoutCurrency(fromCountryValue, toCountryValue);
+      String(fd.get("currency") || currency || "").trim() || "CAD";
 
     if (useExactRoute && !route) {
       setLoading(false);
@@ -557,7 +546,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
               ))}
             </Select>
             <p className="text-xs text-[var(--muted)]">
-              {t("currency_from_country")} {t("trip_currency_hint")}
+              {t("currency_default_cad")} {t("trip_currency_hint")}
             </p>
           </div>
         </div>

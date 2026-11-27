@@ -12,15 +12,6 @@ import {
 
 type Suggestion = RouteStop & { id: string };
 
-function arrayBufferToBase64(buffer: ArrayBuffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
 export function RouteMapPicker({
   pickupLabel,
   dropoffLabel,
@@ -39,9 +30,23 @@ export function RouteMapPicker({
   const [fromHits, setFromHits] = useState<Suggestion[]>([]);
   const [toHits, setToHits] = useState<Suggestion[]>([]);
   const [eta, setEta] = useState<{ km: number; min: number } | null>(null);
-  const [previewUri, setPreviewUri] = useState("");
+  const [authHeaders, setAuthHeaders] = useState<Record<string, string>>({});
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  useEffect(() => {
+    void getToken().then((token) => {
+      if (!token) {
+        setAuthHeaders({});
+        return;
+      }
+      const bearer = `Bearer ${token}`;
+      setAuthHeaders({
+        Authorization: bearer,
+        "X-Rfacto-Authorization": bearer,
+      });
+    });
+  }, []);
 
   useEffect(() => {
     const q = fromQuery.trim();
@@ -78,7 +83,6 @@ export function RouteMapPicker({
   useEffect(() => {
     if (!from || !to) {
       setEta(null);
-      setPreviewUri("");
       onChangeRef.current(null);
       return;
     }
@@ -105,23 +109,6 @@ export function RouteMapPicker({
         });
       })
       .catch(() => {});
-
-    void (async () => {
-      try {
-        const token = await getToken();
-        const headers = new Headers();
-        if (token) headers.set("Authorization", `Bearer ${token}`);
-        const res = await fetch(
-          `${getApiUrl()}/api/maps/preview?${params}`,
-          { headers }
-        );
-        if (!res.ok) return;
-        const buf = await res.arrayBuffer();
-        setPreviewUri(`data:image/png;base64,${arrayBufferToBase64(buf)}`);
-      } catch {
-        setPreviewUri("");
-      }
-    })();
   }, [from, to]);
 
   function pick(side: "from" | "to", hit: Suggestion) {
@@ -145,6 +132,11 @@ export function RouteMapPicker({
     color: colors.foreground,
     backgroundColor: colors.surface,
   };
+
+  const previewUrl =
+    from && to
+      ? `${getApiUrl()}/api/maps/preview?fromLng=${from.lng}&fromLat=${from.lat}&toLng=${to.lng}&toLat=${to.lat}`
+      : "";
 
   return (
     <View style={{ gap: 10, marginTop: 8 }}>
@@ -234,9 +226,9 @@ export function RouteMapPicker({
           justifyContent: "center",
         }}
       >
-        {previewUri ? (
+        {previewUrl ? (
           <Image
-            source={{ uri: previewUri }}
+            source={{ uri: previewUrl, headers: authHeaders }}
             style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
           />

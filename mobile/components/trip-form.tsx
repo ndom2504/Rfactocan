@@ -6,11 +6,7 @@ import { CorridorFields } from "@/components/geo-fields";
 import { Button, ErrorText, Field, Muted } from "@/components/ui";
 import { mediaUrl, uploadFile } from "@/lib/api";
 import { IOS_IMAGE_PICKER, prepareImageUpload } from "@/lib/prepare-image";
-import {
-  CURRENCY_OPTIONS,
-  resolveCheckoutCurrency,
-  type MoneyCurrency,
-} from "@/lib/currency";
+import { CURRENCY_OPTIONS, type MoneyCurrency } from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
@@ -192,9 +188,8 @@ export function TripForm({
     (["CAD", "USD", "EUR", "XOF", "XAF"] as const).includes(
       (initial?.currency as MoneyCurrency) ?? "CAD"
     )
-      ? ((initial?.currency as MoneyCurrency) ??
-        resolveCheckoutCurrency(fromCountry, toCountry))
-      : resolveCheckoutCurrency(fromCountry, toCountry)
+      ? ((initial?.currency as MoneyCurrency) ?? "CAD")
+      : "CAD"
   );
   const [priceNegotiable, setPriceNegotiable] = useState(
     Boolean(initial?.priceNegotiable)
@@ -252,10 +247,6 @@ export function TripForm({
     if (mode !== "create") return;
     void loadUserIntent().then((prefs) => setCarrierType(prefs.carrierType));
   }, [mode]);
-
-  useEffect(() => {
-    setCurrency(resolveCheckoutCurrency(fromCountry, toCountry));
-  }, [fromCountry, toCountry]);
 
   async function pickVehiclePhoto() {
     setError("");

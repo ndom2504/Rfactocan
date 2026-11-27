@@ -14,7 +14,6 @@ import {
 import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { roadTypesForLyft } from "@/lib/transport";
-import { resolveCheckoutCurrency } from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
 import {
   JOB_EXPERIENCE_LEVELS,
@@ -59,10 +58,7 @@ export default function NewRequestScreen() {
       transportType,
       fromCountry: measured.from.country,
       toCountry: measured.to.country,
-      currency: resolveCheckoutCurrency(
-        measured.from.country,
-        measured.to.country
-      ),
+      currency: "CAD",
       distanceKm: measured.distanceKm ?? 0,
       durationMin: measured.durationMin ?? 1,
       units: Number(weightKg.replace(",", ".")) || 1,
