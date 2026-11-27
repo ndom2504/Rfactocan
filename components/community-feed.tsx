@@ -16,7 +16,7 @@ import {
 } from "@/components/community-share-button";
 import { communitySharePath } from "@/lib/community-share";
 import { UserAvatar } from "@/components/user-avatar";
-import { NewTripForm } from "@/app/(app)/trips/new/page";
+import { NewTripForm } from "@/components/new-trip-form";
 import { useI18n } from "@/components/locale-provider";
 import { showIdentityVerified } from "@/lib/kyc-policy";
 import {
