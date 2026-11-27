@@ -54,6 +54,13 @@ const RATE_VS_CAD: Record<MoneyCurrency, number> = {
   XAF: 450,
 };
 
+export function currencyForUser(
+  preferredCurrency?: string | null,
+  country?: string | null
+): MoneyCurrency {
+  return normalizeCurrency(preferredCurrency) ?? currencyForCountry(country);
+}
+
 export function resolveCheckoutCurrency(
   fromCountry: string,
   toCountry: string

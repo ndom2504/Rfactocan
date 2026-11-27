@@ -4,9 +4,13 @@ import * as ImagePicker from "expo-image-picker";
 import { Chip, ChipRow } from "@/components/chip";
 import { CorridorFields } from "@/components/geo-fields";
 import { Button, ErrorText, Field, Muted } from "@/components/ui";
-import { mediaUrl, uploadFile } from "@/lib/api";
+import { api, mediaUrl, uploadFile } from "@/lib/api";
 import { IOS_IMAGE_PICKER, prepareImageUpload } from "@/lib/prepare-image";
-import { CURRENCY_OPTIONS, type MoneyCurrency } from "@/lib/currency";
+import {
+  CURRENCY_OPTIONS,
+  currencyForUser,
+  type MoneyCurrency,
+} from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
@@ -178,7 +182,7 @@ export function TripForm({
     initial?.weightKg != null
       ? String(initial.weightKg)
       : isRide
-        ? "3"
+        ? "1"
         : "5"
   );
   const [pricePerKgCad, setPricePerKgCad] = useState(
@@ -246,6 +250,19 @@ export function TripForm({
   useEffect(() => {
     if (mode !== "create") return;
     void loadUserIntent().then((prefs) => setCarrierType(prefs.carrierType));
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== "create") return;
+    void api<{
+      user?: { preferredCurrency?: string; country?: string | null };
+    }>("/api/profile")
+      .then((data) => {
+        setCurrency(
+          currencyForUser(data.user?.preferredCurrency, data.user?.country)
+        );
+      })
+      .catch(() => {});
   }, [mode]);
 
   async function pickVehiclePhoto() {

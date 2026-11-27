@@ -218,6 +218,8 @@ const dict = {
     currency_from_country: "Adaptée automatiquement selon le pays (modifiable).",
     currency_default_cad:
       "Par défaut : dollar canadien (CAD). Vous pouvez changer si besoin.",
+    currency_from_user:
+      "Selon le pays de votre compte (modifiable).",
     preferred_currency: "Devise préférée",
     preferred_currency_hint:
       "Devise de paiement sur Stripe. CAD = dollar canadien ($ CA), USD = dollar américain ($ US) — ce ne sont pas la même monnaie.",
@@ -2089,6 +2091,8 @@ const dict = {
     currency_from_country: "Auto-set from the country (you can still change it).",
     currency_default_cad:
       "Default: Canadian dollar (CAD). You can change it if needed.",
+    currency_from_user:
+      "Based on your account country (you can still change it).",
     preferred_currency: "Preferred currency",
     preferred_currency_hint:
       "Stripe checkout currency. CAD = Canadian dollar (CA$), USD = US dollar (US$) — they are different currencies.",

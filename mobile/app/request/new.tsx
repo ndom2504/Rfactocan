@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
 import { Chip, ChipRow } from "@/components/chip";
 import { CountryCityFields } from "@/components/geo-fields";
@@ -11,6 +11,7 @@ import {
   withRouteMetrics,
   type RoutePath,
 } from "@/lib/route-geo";
+import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
 import { computeQuote, encodeNotesWithQuote } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { roadTypesForLyft } from "@/lib/transport";
@@ -46,7 +47,20 @@ export default function NewRequestScreen() {
         : "send";
 
   const [route, setRoute] = useState<RoutePath | null>(null);
-  const [weightKg, setWeightKg] = useState(isRide ? "2" : "5");
+  const [quoteCurrency, setQuoteCurrency] = useState<MoneyCurrency>("CAD");
+  const [weightKg, setWeightKg] = useState(isRide ? "1" : "5");
+
+  useEffect(() => {
+    void api<{
+      user?: { preferredCurrency?: string; country?: string | null };
+    }>("/api/profile")
+      .then((data) => {
+        setQuoteCurrency(
+          currencyForUser(data.user?.preferredCurrency, data.user?.country)
+        );
+      })
+      .catch(() => {});
+  }, []);
   const [transportType, setTransportType] = useState("CAR");
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const requestQuote = useMemo(() => {
@@ -58,12 +72,12 @@ export default function NewRequestScreen() {
       transportType,
       fromCountry: measured.from.country,
       toCountry: measured.to.country,
-      currency: "CAD",
+      currency: quoteCurrency,
       distanceKm: measured.distanceKm ?? 0,
       durationMin: measured.durationMin ?? 1,
       units: Number(weightKg.replace(",", ".")) || 1,
     });
-  }, [route, isRide, transportType, weightKg]);
+  }, [route, isRide, transportType, weightKg, quoteCurrency]);
   const [description, setDescription] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [jobSector, setJobSector] = useState<(typeof JOB_SECTORS)[number]["id"]>(

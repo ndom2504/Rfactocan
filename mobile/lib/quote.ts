@@ -30,9 +30,9 @@ export type QuoteBreakdown = {
 
 const MARKER = "[[RFACTO_QUOTE]]";
 
-/** CAD base, slightly under typical Uber city rates so P2P stays attractive. */
-const COURSE_CAD = { base: 3.25, perKm: 1.12, perMin: 0.2, min: 8.5 };
-const COLIS_CAD = { pickup: 4, perKm: 0.82, min: 7 };
+/** CAD base: city Uber-ish, then a highway taper so Québec–Sherbrooke stays ~80–100 $, not 300 $. */
+const COURSE_CAD = { base: 5.25, perMin: 0.14, min: 8.5, extraSeat: 4.25 };
+const COLIS_CAD = { pickup: 3.75, min: 7 };
 
 const VEHICLE: Record<string, number> = {
   CAR: 1,
@@ -111,6 +111,16 @@ function weightFactor(kg: number) {
   return 1 + Math.max(0, w - 2) * 0.07;
 }
 
+/** First 15 km city-priced, 15–60 suburban, then highway. */
+function bandedKm(km: number, city: number, mid: number, highway: number) {
+  const x = Math.max(0, km);
+  return (
+    Math.min(x, 15) * city +
+    Math.min(Math.max(x - 15, 0), 45) * mid +
+    Math.max(x - 60, 0) * highway
+  );
+}
+
 function roundFare(amount: number, currency: MoneyCurrency) {
   if (currency === "XOF" || currency === "XAF") {
     return Math.max(25, Math.round(amount / 25) * 25);
@@ -146,16 +156,15 @@ export function computeQuote(input: QuoteInput): QuoteBreakdown | null {
 
   let cad = 0;
   if (input.kind === "course") {
-    const extraSeats = Math.max(0, units - 1) * 0.12;
     cad =
-      (COURSE_CAD.base +
-        COURSE_CAD.perKm * input.distanceKm +
-        COURSE_CAD.perMin * input.durationMin) *
-      (1 + extraSeats);
+      COURSE_CAD.base +
+      bandedKm(input.distanceKm, 0.95, 0.46, 0.26) +
+      COURSE_CAD.perMin * input.durationMin +
+      Math.max(0, units - 1) * COURSE_CAD.extraSeat;
   } else {
     cad =
       COLIS_CAD.pickup +
-      COLIS_CAD.perKm * input.distanceKm * weightFactor(units);
+      bandedKm(input.distanceKm, 0.55, 0.28, 0.12) * weightFactor(units);
   }
   cad *= zone * cross * vehicle * commercial * urgency;
 

@@ -29,6 +29,7 @@ import {
 } from "@/lib/services-catalog";
 import { SHOP_CATEGORIES } from "@/lib/shops-catalog";
 import { roadTypesForLyft, type TransportMode } from "@/lib/transport";
+import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
 import {
   computeQuote,
   encodeNotesWithQuote,
@@ -84,7 +85,8 @@ function NewRequestForm() {
   const isRide = params.get("intent") === "course";
   const [transportMode, setTransportMode] = useState<TransportMode>("ROAD");
   const [transportType, setTransportType] = useState("CAR");
-  const [units, setUnits] = useState(isRide ? "2" : "5");
+  const [units, setUnits] = useState(isRide ? "1" : "5");
+  const [quoteCurrency, setQuoteCurrency] = useState<MoneyCurrency>("CAD");
   const [parcelUrgency, setParcelUrgency] = useState<QuoteUrgency>("NORMAL");
   const [route, setRoute] = useState<RoutePath | null>(null);
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
@@ -99,13 +101,13 @@ function NewRequestForm() {
       transportType,
       fromCountry: measured.from.country,
       toCountry: measured.to.country,
-      currency: "CAD",
+      currency: quoteCurrency,
       distanceKm: measured.distanceKm ?? 0,
       durationMin: measured.durationMin ?? 1,
       units: Number(units.replace(",", ".")) || 1,
       urgency: parcelUrgency,
     });
-  }, [route, isRide, transportType, units, parcelUrgency]);
+  }, [route, isRide, transportType, units, parcelUrgency, quoteCurrency]);
   const [serviceCategory, setServiceCategory] = useState<string>(
     SERVICE_NEED_CATEGORIES[0]?.id ?? "hebergement"
   );
@@ -144,6 +146,22 @@ function NewRequestForm() {
       []
     );
   }, [serviceCategory]);
+
+  useEffect(() => {
+    void fetch("/api/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (data: {
+          user?: { preferredCurrency?: string; country?: string | null };
+        } | null) => {
+          if (!data?.user) return;
+          setQuoteCurrency(
+            currencyForUser(data.user.preferredCurrency, data.user.country)
+          );
+        }
+      )
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const intent = params.get("intent");

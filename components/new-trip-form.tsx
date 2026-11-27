@@ -10,7 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { CURRENCY_OPTIONS, type MoneyCurrency } from "@/lib/currency";
+import {
+  CURRENCY_OPTIONS,
+  currencyForUser,
+  type MoneyCurrency,
+} from "@/lib/currency";
 import {
   maxWeightForMode,
   roadTypesForLyft,
@@ -59,7 +63,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [companyBase, setCompanyBase] = useState("");
   const [route, setRoute] = useState<RoutePath | null>(null);
   const [transportType, setTransportType] = useState("CAR");
-  const [units, setUnits] = useState(isRide ? "3" : "5");
+  const [units, setUnits] = useState(isRide ? "1" : "5");
   const useExactRoute = true;
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
     (opt) => opt.code
@@ -93,6 +97,22 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
 
   useEffect(() => {
     setCarrierType(loadUserIntent().carrierType);
+  }, []);
+
+  useEffect(() => {
+    void fetch("/api/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (data: {
+          user?: { preferredCurrency?: string; country?: string | null };
+        } | null) => {
+          if (!data?.user) return;
+          setCurrency(
+            currencyForUser(data.user.preferredCurrency, data.user.country)
+          );
+        }
+      )
+      .catch(() => {});
   }, []);
 
   async function onUploadVehiclePhoto(file: File) {
@@ -546,7 +566,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
               ))}
             </Select>
             <p className="text-xs text-[var(--muted)]">
-              {t("currency_default_cad")} {t("trip_currency_hint")}
+              {t("currency_from_user")} {t("trip_currency_hint")}
             </p>
           </div>
         </div>
