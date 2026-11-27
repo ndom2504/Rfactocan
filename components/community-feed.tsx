@@ -16,7 +16,7 @@ import {
 } from "@/components/community-share-button";
 import { communitySharePath } from "@/lib/community-share";
 import { UserAvatar } from "@/components/user-avatar";
-import NewTripPage from "@/app/(app)/trips/new/page";
+import { NewTripForm } from "@/app/(app)/trips/new/page";
 import { useI18n } from "@/components/locale-provider";
 import { showIdentityVerified } from "@/lib/kyc-policy";
 import {
@@ -381,13 +381,13 @@ export function CommunityFeed() {
             {announceMode === "colis" && colisAction === "carry" ? (
               <div className="mt-4">
                 <Suspense fallback={<p className="text-sm text-[var(--muted)]">{t("loading")}</p>}>
-                  <NewTripPage lyftKind="colis" />
+                  <NewTripForm lyftKind="colis" />
                 </Suspense>
               </div>
             ) : announceMode === "course" && courseAction === "driver" ? (
               <div className="mt-4">
                 <Suspense fallback={<p className="text-sm text-[var(--muted)]">{t("loading")}</p>}>
-                  <NewTripPage lyftKind="course" />
+                  <NewTripForm lyftKind="course" />
                 </Suspense>
               </div>
             ) : (

@@ -25,19 +25,15 @@ import {
 import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle-notes";
 import { encodeLyftText } from "@/lib/lyft";
 
-export default function NewTripPage({
-  lyftKind,
-}: {
-  lyftKind?: "colis" | "course";
-} = {}) {
+export default function NewTripPage() {
   return (
     <Suspense fallback={null}>
-      <NewTripForm lyftKind={lyftKind} />
+      <NewTripForm />
     </Suspense>
   );
 }
 
-function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" }) {
+export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}) {
   const router = useRouter();
   const params = useSearchParams();
   const { t } = useI18n();
