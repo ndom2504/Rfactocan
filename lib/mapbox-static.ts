@@ -46,7 +46,11 @@ export function staticPathOverlay(
   toLat: number,
   line: [number, number][]
 ) {
-  const points = line.length >= 2 ? line : [[fromLng, fromLat], [toLng, toLat]];
+  const fallback: [number, number][] = [
+    [fromLng, fromLat],
+    [toLng, toLat],
+  ];
+  const points = line.length >= 2 ? line : fallback;
   const encoded = encodePolyline(points);
   return [
     `path-5+28541d-0.95(enc:${encoded})`,
