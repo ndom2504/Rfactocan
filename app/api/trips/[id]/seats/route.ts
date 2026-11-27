@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { SEAT_HOLDING_STATUSES } from "@/lib/booking-lane";
 import {
-  offeredSeats,
-  SEAT_HOLDING_STATUSES,
-} from "@/lib/booking-lane";
+  lastSeatConflict,
+  remainingSeats,
+  tripOfferedSeats,
+} from "@/lib/seat-occupancy";
 import { coursePricingEngine } from "@/lib/course-pricing";
 import { lyftFromTripNotes } from "@/lib/lyft";
 import { notifyUserBackground } from "@/lib/notifications";
@@ -84,10 +86,10 @@ export async function POST(request: Request, { params }: Params) {
         },
         _sum: { seatsCount: true },
       });
-      const offered = offeredSeats(trip.weightKg);
+      const offered = tripOfferedSeats(trip.weightKg);
       const taken = held._sum.seatsCount ?? 0;
-      const remaining = Math.max(0, offered - taken);
-      if (want > remaining) {
+      const remaining = remainingSeats(offered, taken);
+      if (lastSeatConflict(want, remaining)) {
         return {
           error: "Il ne reste plus assez de places.",
           code: "LAST_SEAT",

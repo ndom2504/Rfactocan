@@ -23,6 +23,11 @@ import {
   SEAT_HOLDING_STATUSES,
   syntheticRequest,
 } from "@/lib/booking-lane";
+import {
+  isAllowedBookingTransition,
+  resolvedAcceptStatus,
+  shouldNotifyPayout,
+} from "@/lib/booking-transitions";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -48,17 +53,6 @@ const patchSchema = z
     (data) => data.status !== undefined || data.offeredPricePerKg !== undefined,
     { message: "Aucune modification fournie" }
   );
-
-const transitions: Record<BookingStatus, BookingStatus[]> = {
-  PROPOSED: ["AWAITING_PAYMENT", "ACCEPTED", "REFUSED", "CANCELLED"],
-  AWAITING_PAYMENT: ["ACCEPTED", "CANCELLED", "REFUSED"],
-  ACCEPTED: ["HANDED_OVER", "CANCELLED"],
-  HANDED_OVER: ["IN_TRANSIT", "CANCELLED"],
-  IN_TRANSIT: ["DELIVERED", "CANCELLED"],
-  DELIVERED: [],
-  CANCELLED: [],
-  REFUSED: [],
-};
 
 export async function GET(_request: Request, { params }: Params) {
   const session = await getSessionUser();
@@ -261,20 +255,15 @@ export async function PATCH(request: Request, { params }: Params) {
       );
     }
 
-    const allowed = transitions[booking.status] ?? [];
-
     // Traveler "accept" → AWAITING_PAYMENT (Stripe) or ACCEPTED (demo sans Stripe)
-    let nextStatus: BookingStatus;
-    if (booking.status === "PROPOSED" && body.status === "ACCEPTED") {
-      nextStatus =
-        isStripeConfigured() && !isSeatBooking(booking)
-          ? "AWAITING_PAYMENT"
-          : "ACCEPTED";
-    } else {
-      nextStatus = body.status as BookingStatus;
-    }
+    const nextStatus: BookingStatus = resolvedAcceptStatus({
+      from: booking.status,
+      requested: body.status as BookingStatus,
+      stripeConfigured: isStripeConfigured(),
+      isSeat: isSeatBooking(booking),
+    });
 
-    if (!allowed.includes(nextStatus)) {
+    if (!isAllowedBookingTransition(booking.status, nextStatus)) {
       return NextResponse.json(
         { error: `Transition invalide depuis ${booking.status}` },
         { status: 400 }
@@ -684,7 +673,7 @@ export async function PATCH(request: Request, { params }: Params) {
         href: `/bookings/${booking.id}`,
         eventKey: `booking:${booking.id}:DELIVERED`,
       });
-      if (booking.payment?.status === "CAPTURED") {
+      if (shouldNotifyPayout(booking.payment?.status)) {
         notifyUserBackground({
           userId: booking.trip.userId,
           type: "payout_released",

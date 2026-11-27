@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendFcmToUsers } from "@/lib/fcm";
 import { scheduleBackground } from "@/lib/schedule";
+import { isPrismaUniqueConflict } from "@/lib/notify-idempotence";
 
 /**
  * Persist an in-app notification and deliver push to the user's devices.
@@ -50,12 +51,7 @@ export async function notifyUser(input: {
     }
     return row;
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error &&
-      "code" in error &&
-      (error as { code: string }).code === "P2002"
-    ) {
+    if (isPrismaUniqueConflict(error)) {
       return null;
     }
     console.error("[notification]", error);

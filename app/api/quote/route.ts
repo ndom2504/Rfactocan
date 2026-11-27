@@ -3,27 +3,7 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { quoteWithConfig } from "@/lib/pricing";
 import { loadPricingConfig } from "@/lib/pricing-store";
-
-const schema = z.object({
-  kind: z.enum(["colis", "course"]),
-  carrierType: z.enum(["particulier", "commercial"]).optional(),
-  transportType: z.string().optional(),
-  fromCountry: z.string().optional(),
-  toCountry: z.string().optional(),
-  currency: z.enum(["CAD", "USD", "EUR", "XOF", "XAF"]),
-  distanceKm: z.number().positive(),
-  durationMin: z.number().optional(),
-  units: z.number().positive(),
-  listedSeats: z.number().positive().optional(),
-  parcelCategory: z.enum(["small", "medium", "large"]).optional(),
-  extras: z
-    .object({
-      pickup: z.boolean().optional(),
-      homeDelivery: z.boolean().optional(),
-      urgent: z.boolean().optional(),
-    })
-    .optional(),
-});
+import { quoteRequestSchema } from "@/lib/quote-schema";
 
 export async function POST(request: Request) {
   const session = await getSessionUser(request);
@@ -31,7 +11,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
   try {
-    const body = schema.parse(await request.json());
+    const body = quoteRequestSchema.parse(await request.json());
     const config = await loadPricingConfig();
     const quote = quoteWithConfig(
       {
