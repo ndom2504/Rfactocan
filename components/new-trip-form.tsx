@@ -234,7 +234,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       kind: isRide ? "course" : "colis",
       role: isRide ? "driver" : "carry",
     });
-    notes = encodeNotesWithRoute(notes, useExactRoute ? route : null);
+    notes = encodeNotesWithRoute(notes, useExactRoute ? route : null) ?? notes;
 
     const payload = {
       fromCountry: fromCountryValue,

@@ -2,9 +2,11 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
 import { Chip, ChipRow } from "@/components/chip";
-import { CorridorFields, CountryCityFields } from "@/components/geo-fields";
+import { CountryCityFields } from "@/components/geo-fields";
 import { api } from "@/lib/api";
 import { encodeLyftText } from "@/lib/lyft";
+import { RouteMapPicker } from "@/components/route-map-picker";
+import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
 import { useI18n } from "@/lib/i18n";
 import {
   JOB_EXPERIENCE_LEVELS,
@@ -36,10 +38,7 @@ export default function NewRequestScreen() {
         ? "receive"
         : "send";
 
-  const [fromCountry, setFromCountry] = useState("CA");
-  const [fromCity, setFromCity] = useState("Montréal");
-  const [toCountry, setToCountry] = useState("GA");
-  const [toCity, setToCity] = useState("Libreville");
+  const [route, setRoute] = useState<RoutePath | null>(null);
   const [weightKg, setWeightKg] = useState("5");
   const [description, setDescription] = useState("");
   const [jobTitle, setJobTitle] = useState("");
@@ -59,25 +58,37 @@ export default function NewRequestScreen() {
     setLoading(true);
     setError("");
     try {
+      if (!route) {
+        setError(t("map_need_route"));
+        setLoading(false);
+        return;
+      }
       const data = await api<{ request: { id: string } }>("/api/requests", {
         method: "POST",
         body: JSON.stringify({
           needType: "PARCEL",
           orderSide,
-          fromCountry: fromCountry.trim().toUpperCase(),
-          fromCity: fromCity.trim(),
-          toCountry: toCountry.trim().toUpperCase(),
-          toCity: toCity.trim(),
+          fromCountry: route.from.country,
+          fromCity: route.from.city,
+          toCountry: route.to.country,
+          toCity: route.to.city,
           weightKg: Number(weightKg),
-          description: encodeLyftText(description.trim() || (isRide ? "Course passager" : "Colis"), {
-            kind: isRide ? "course" : "colis",
-            role:
-              orderSide === "ride"
-                ? "passenger"
-                : orderSide === "receive"
-                  ? "receive"
-                  : "send",
-          }),
+          description:
+            encodeNotesWithRoute(
+              encodeLyftText(
+                description.trim() || (isRide ? "Course passager" : "Colis"),
+                {
+                  kind: isRide ? "course" : "colis",
+                  role:
+                    orderSide === "ride"
+                      ? "passenger"
+                      : orderSide === "receive"
+                        ? "receive"
+                        : "send",
+                }
+              ),
+              route
+            ) ?? "",
           urgency: "NORMAL",
         }),
       });
@@ -220,15 +231,13 @@ export default function NewRequestScreen() {
                   ? t("new_request_course_subtitle")
                   : "Décrivez le colis à envoyer ou à recevoir."}
               </Muted>
-              <CorridorFields
-                fromCountry={fromCountry}
-                fromCity={fromCity}
-                toCountry={toCountry}
-                toCity={toCity}
-                onFromCountry={setFromCountry}
-                onFromCity={setFromCity}
-                onToCountry={setToCountry}
-                onToCity={setToCity}
+              <RouteMapPicker
+                onChange={setRoute}
+                pickupLabel={
+                  intent === "recevoir" && !isRide
+                    ? t("map_dropoff")
+                    : t("map_pickup")
+                }
               />
               <Field
                 label={isRide ? t("lyft_seats") : "Poids (kg)"}

@@ -36,6 +36,8 @@ import {
   type VehicleDetails,
 } from "@/lib/vehicle-notes";
 import { encodeLyftText, type LyftKind } from "@/lib/lyft";
+import { RouteMapPicker } from "@/components/route-map-picker";
+import { encodeNotesWithRoute, type RoutePath } from "@/lib/route-geo";
 
 export type TripFormPayload = {
   fromCountry: string;
@@ -142,7 +144,7 @@ export function TripForm({
   const [transportMode, setTransportMode] = useState<TransportMode>(
     lyftKind === "course"
       ? "ROAD"
-      : normalizeTransportMode(initial?.transportMode)
+      : normalizeTransportMode(initial?.transportMode ?? "ROAD")
   );
   const [transportType, setTransportType] = useState(
     normalizeTransportType(
@@ -154,6 +156,8 @@ export function TripForm({
   const [fromCity, setFromCity] = useState(initial?.fromCity ?? "Montréal");
   const [toCountry, setToCountry] = useState(initial?.toCountry ?? "GA");
   const [toCity, setToCity] = useState(initial?.toCity ?? "Libreville");
+  const [route, setRoute] = useState<RoutePath | null>(null);
+  const useExactRoute = isRide || transportMode === "ROAD";
   const departDefault = initial?.departAt
     ? new Date(initial.departAt)
     : defaultDepart();
@@ -265,13 +269,27 @@ export function TripForm({
 
   async function submit() {
     setError("");
-    const from = fromCountry.trim().toUpperCase();
-    const to = toCountry.trim().toUpperCase();
+    if (useExactRoute && !route) {
+      setError(t("map_need_route"));
+      return;
+    }
+    const from = (
+      useExactRoute ? route?.from.country : fromCountry
+    )
+      ?.trim()
+      .toUpperCase() ?? "";
+    const to = (useExactRoute ? route?.to.country : toCountry)
+      ?.trim()
+      .toUpperCase() ?? "";
+    const fromCityValue = (
+      useExactRoute ? route?.from.city : fromCity
+    )?.trim() ?? "";
+    const toCityValue = (useExactRoute ? route?.to.city : toCity)?.trim() ?? "";
     if (!from || !to) {
       setError(t("trip_need_countries"));
       return;
     }
-    if (!fromCity.trim() || !toCity.trim()) {
+    if (!fromCityValue || !toCityValue) {
       setError(t("trip_need_cities"));
       return;
     }
@@ -349,12 +367,13 @@ export function TripForm({
       kind: isRide ? "course" : "colis",
       role: isRide ? "driver" : "carry",
     });
+    encoded = encodeNotesWithRoute(encoded, useExactRoute ? route : null) ?? encoded;
 
     await onSubmit({
       fromCountry: from,
-      fromCity: fromCity.trim(),
+      fromCity: fromCityValue,
       toCountry: to,
-      toCity: toCity.trim(),
+      toCity: toCityValue,
       departAt: departAt.toISOString(),
       arriveAt: arriveAt.toISOString(),
       weightKg: weight,
@@ -518,16 +537,20 @@ export function TripForm({
         </View>
       ) : null}
 
-      <CorridorFields
-        fromCountry={fromCountry}
-        fromCity={fromCity}
-        toCountry={toCountry}
-        toCity={toCity}
-        onFromCountry={setFromCountry}
-        onFromCity={setFromCity}
-        onToCountry={setToCountry}
-        onToCity={setToCity}
-      />
+      {useExactRoute ? (
+        <RouteMapPicker onChange={setRoute} />
+      ) : (
+        <CorridorFields
+          fromCountry={fromCountry}
+          fromCity={fromCity}
+          toCountry={toCountry}
+          toCity={toCity}
+          onFromCountry={setFromCountry}
+          onFromCity={setFromCity}
+          onToCountry={setToCountry}
+          onToCity={setToCity}
+        />
+      )}
 
       <Field
         label={t("departure_date")}

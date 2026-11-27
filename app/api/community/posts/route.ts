@@ -22,6 +22,12 @@ import {
   lyftFromTripNotes,
   stripLyftText,
 } from "@/lib/lyft";
+import {
+  mapsPreviewPath,
+  parseRouteFromText,
+  routeLaneLabel,
+  stripRouteText,
+} from "@/lib/route-geo";
 import { toReadableMediaUrl } from "@/lib/storage";
 import { publicContactVerified } from "@/lib/kyc-policy";
 import {
@@ -311,13 +317,26 @@ export async function GET(request: Request) {
     const meta = lyftFromTripNotes(trip.notes);
     const itemKind = lyftFeedKind(meta);
     if (!wantsMarketplace(kind, itemKind)) continue;
-    const rest = stripLyftText(trip.notes);
+    const route = parseRouteFromText(trip.notes);
+    const rest = stripRouteText(stripLyftText(trip.notes));
+    const mapAttachment = route
+      ? {
+          url: mapsPreviewPath(route),
+          name: "itineraire",
+          contentType: "image/png",
+          size: 0,
+        }
+      : null;
     lyfts.push({
       id: `trip:${trip.id}`,
       kind: itemKind,
-      title: lyftCardTitle(trip.fromCity, trip.toCity, meta),
+      title: lyftCardTitle(
+        route?.from.city ?? trip.fromCity,
+        route?.to.city ?? trip.toCity,
+        meta
+      ),
       body: [
-        `${trip.fromCity} → ${trip.toCity}`,
+        routeLaneLabel(route, trip.fromCity, trip.toCity),
         meta.kind === "course"
           ? `${trip.weightKg} place(s) · ${trip.pricePerKgCad} ${trip.currency}`
           : `${trip.weightKg} kg · ${trip.pricePerKgCad} ${trip.currency}/kg`,
@@ -325,7 +344,7 @@ export async function GET(request: Request) {
       ]
         .filter(Boolean)
         .join("\n"),
-      attachments: [],
+      attachments: mapAttachment ? [mapAttachment] : [],
       createdAt: trip.createdAt,
       href: `/trips/${trip.id}`,
       source: "trip",
@@ -354,20 +373,35 @@ export async function GET(request: Request) {
       cover,
       `${parcel.fromCity}-${parcel.toCity}`
     );
+    const route = parseRouteFromText(parcel.description);
+    const mapAttachment = route
+      ? {
+          url: mapsPreviewPath(route),
+          name: "itineraire",
+          contentType: "image/png",
+          size: 0,
+        }
+      : null;
     lyfts.push({
       id: `parcel:${parcel.id}`,
       kind: itemKind,
-      title: lyftCardTitle(parcel.fromCity, parcel.toCity, meta),
+      title: lyftCardTitle(
+        route?.from.city ?? parcel.fromCity,
+        route?.to.city ?? parcel.toCity,
+        meta
+      ),
       body: [
-        `${parcel.fromCity} → ${parcel.toCity}`,
+        routeLaneLabel(route, parcel.fromCity, parcel.toCity),
         meta.kind === "course"
           ? `${parcel.weightKg} place(s)`
           : `${parcel.weightKg} kg`,
-        stripLyftText(parcel.description),
+        stripRouteText(stripLyftText(parcel.description)),
       ]
         .filter(Boolean)
         .join("\n"),
-      attachments: attachment ? [attachment] : [],
+      attachments: [mapAttachment, attachment].filter(
+        (item): item is CommunityAttachment => Boolean(item)
+      ),
       createdAt: parcel.createdAt,
       href: `/requests/${parcel.id}`,
       source: "parcel",

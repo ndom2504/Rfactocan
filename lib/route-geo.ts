@@ -55,6 +55,27 @@ export function stripRouteText(text: string | null | undefined): string {
   return [before, after].filter(Boolean).join("\n").trim();
 }
 
+export function mapsPreviewPath(route: Pick<RoutePath, "from" | "to">): string {
+  const q = new URLSearchParams({
+    fromLng: String(route.from.lng),
+    fromLat: String(route.from.lat),
+    toLng: String(route.to.lng),
+    toLat: String(route.to.lat),
+  });
+  return `/api/maps/preview?${q.toString()}`;
+}
+
+export function routeLaneLabel(
+  route: RoutePath | null | undefined,
+  fromCity: string,
+  toCity: string
+): string {
+  if (route?.from.address && route.to.address) {
+    return `${route.from.address} → ${route.to.address}`;
+  }
+  return `${fromCity} → ${toCity}`;
+}
+
 export function parseRouteFromText(
   text: string | null | undefined
 ): RoutePath | null {

@@ -24,6 +24,13 @@ import {
   jobSectorLabel,
 } from "@/lib/jobs-catalog";
 import { normalizeOrderNeedType } from "@/lib/order-need";
+import { RoutePreview } from "@/components/route-preview";
+import {
+  parseRouteFromText,
+  routeLaneLabel,
+  stripRouteText,
+} from "@/lib/route-geo";
+import { stripLyftText } from "@/lib/lyft";
 
 type TripMatch = {
   kind?: "trip";
@@ -256,6 +263,7 @@ export default function RequestDetailPage({
   const showApply =
     meLoaded && Boolean(meId) && !isOwner && needType === "PARCEL";
   const isJob = needType === "JOB_SEEK" || needType === "JOB_OFFER";
+  const parcelRoute = parseRouteFromText(request.description);
 
   const title = isJob
     ? `${request.jobTitle || t("job_title")} · ${request.toCity}`
@@ -263,7 +271,7 @@ export default function RequestDetailPage({
       ? `${categoryLabel(request.serviceCategory || "", locale)} · ${request.toCity}`
       : needType === "PRODUCT"
         ? `${shopCategoryLabel(request.productCategory || "", locale)} · ${request.toCity}`
-        : `${request.fromCity} → ${request.toCity}`;
+        : routeLaneLabel(parcelRoute, request.fromCity, request.toCity);
 
   const needBadge =
     needType === "SERVICE"
@@ -338,7 +346,14 @@ export default function RequestDetailPage({
                 ? ` · ${t("declared_value")} ${formatCad(request.declaredValue)}`
                 : ""}
             </CardDescription>
-            <p className="mt-4 text-sm leading-relaxed">{request.description}</p>
+            {needType === "PARCEL" && parcelRoute ? (
+              <div className="mt-4">
+                <RoutePreview route={parcelRoute} />
+              </div>
+            ) : null}
+            <p className="mt-4 text-sm leading-relaxed">
+              {stripRouteText(stripLyftText(request.description))}
+            </p>
             {isJob && request.jobCvUrl && (
               <p className="mt-3">
                 <a

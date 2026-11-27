@@ -18,6 +18,13 @@ import { transportModeLabel, transportTypeLabel } from "@/lib/transport";
 import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
 import { negotiationLabel } from "@/lib/negotiation";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
+import { RoutePreview } from "@/components/route-preview";
+import {
+  parseRouteFromText,
+  routeLaneLabel,
+  stripRouteText,
+} from "@/lib/route-geo";
+import { stripLyftText } from "@/lib/lyft";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -63,6 +70,8 @@ export default async function TripDetailPage({ params }: Props) {
     locale,
   });
   const { vehicle, commercial, userNotes } = parseCarrierFromNotes(trip.notes);
+  const route = parseRouteFromText(trip.notes);
+  const visibleNotes = stripRouteText(stripLyftText(userNotes));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -71,7 +80,7 @@ export default async function TripDetailPage({ params }: Props) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-2xl">
-                {trip.fromCity} → {trip.toCity}
+                {routeLaneLabel(route, trip.fromCity, trip.toCity)}
               </CardTitle>
               {isOwner && (
                 <Badge className="bg-[var(--accent-soft)] text-[var(--foreground)]">
@@ -141,6 +150,12 @@ export default async function TripDetailPage({ params }: Props) {
           </div>
         </div>
 
+        {route ? (
+          <div className="mt-6">
+            <RoutePreview route={route} />
+          </div>
+        ) : null}
+
         <dl className="mt-6 space-y-3 text-sm">
           <div>
             <dt className="text-[var(--muted)]">{t(locale, "accepted_goods")}</dt>
@@ -201,10 +216,10 @@ export default async function TripDetailPage({ params }: Props) {
               </dd>
             </div>
           )}
-          {userNotes ? (
+          {visibleNotes ? (
             <div>
               <dt className="text-[var(--muted)]">{t(locale, "notes")}</dt>
-              <dd>{userNotes}</dd>
+              <dd>{visibleNotes}</dd>
             </div>
           ) : null}
           {(trip.airline ||
