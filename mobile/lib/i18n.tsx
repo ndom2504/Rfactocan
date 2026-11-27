@@ -66,7 +66,9 @@ const FR = {
   quote_carrier_gets: "Le transporteur reçoit",
   quote_rfacto: "Rfacto ({pct}%)",
   quote_hint:
-    "Barème automatique selon le pays, la distance, le véhicule et le profil. Le paiement intégré viendra plus tard ; ce tarif s’affiche déjà sur l’annonce.",
+    "Tarif automatique selon le pays, la distance, le véhicule et votre rôle.",
+  quote_hint_admin:
+    "Vue admin : client, partenaire et commission Rfacto.",
   new_trip_course_title: "Annoncer une course (chauffeur)",
   new_trip_course_subtitle:
     "Itinéraire, horaire et places. Publié comme un lyft course.",
@@ -948,7 +950,9 @@ const EN: Record<keyof typeof FR, string> = {
   quote_carrier_gets: "The carrier receives",
   quote_rfacto: "Rfacto ({pct}%)",
   quote_hint:
-    "Automatic fare from country, distance, vehicle and profile. Built-in payment comes later; this amount already shows on the listing.",
+    "Automatic fare from country, distance, vehicle and your role.",
+  quote_hint_admin:
+    "Admin view: client, partner and Rfacto commission.",
   new_trip_course_title: "Announce a ride (driver)",
   new_trip_course_subtitle:
     "Route, time and seats. Published as a ride lyft.",

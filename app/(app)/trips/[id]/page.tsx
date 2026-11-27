@@ -119,9 +119,11 @@ export default async function TripDetailPage({ params }: Props) {
                 </Badge>
               )}
               <Badge>{formatKg(trip.weightKg)}</Badge>
+              {fare ? null : (
               <Badge>
                 {formatMoney(trip.pricePerKgCad, trip.currency || "CAD")}/kg
               </Badge>
+              )}
               <Badge
                 className={
                   trip.priceNegotiable && discussionCount > 0
@@ -168,6 +170,7 @@ export default async function TripDetailPage({ params }: Props) {
               kind={
                 trip.acceptedGoods === "Passagers" ? "course" : "colis"
               }
+              isAdmin={me?.role === "ADMIN"}
             />
           </div>
         ) : null}

@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
+import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
@@ -28,6 +30,20 @@ export function QuoteCard({
 }) {
   const { t } = useI18n();
   const colors = useOptionalTheme()?.colors ?? lightColors;
+  const [admin, setAdmin] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api<{ user?: { role?: string } }>("/api/profile")
+      .then((data) => {
+        if (!cancelled) setAdmin(data.user?.role === "ADMIN");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!quote) {
     return (
       <Text style={{ color: colors.muted, marginTop: 8 }}>
@@ -36,14 +52,14 @@ export function QuoteCard({
     );
   }
   const takePct = Math.round(quote.takeRate * 100);
-  const partnerLabel =
+  const mine = perspective === "partner" ? quote.partnerEarns : quote.clientPays;
+  const mineLabel =
     perspective === "partner"
       ? kind === "course"
         ? t("quote_you_earn_driver")
         : t("quote_you_earn_carry")
-      : kind === "course"
-        ? t("quote_driver_gets")
-        : t("quote_carrier_gets");
+      : t("quote_you_pay");
+
   return (
     <View
       style={{
@@ -59,27 +75,42 @@ export function QuoteCard({
       <Text style={{ color: colors.foreground, fontWeight: "700" }}>
         {t("quote_title")}
       </Text>
-      <Text style={{ color: colors.foreground, fontSize: 22, fontWeight: "700" }}>
-        {money(quote.clientPays, quote.currency)}
-      </Text>
-      <Text style={{ color: colors.muted }}>
-        {perspective === "partner" ? t("quote_client_pays") : t("quote_you_pay")}
-        {": "}
-        {money(quote.clientPays, quote.currency)}
-      </Text>
-      <Text style={{ color: colors.muted }}>
-        {partnerLabel}
-        {": "}
-        {money(quote.partnerEarns, quote.currency)}
-      </Text>
-      <Text style={{ color: colors.muted }}>
-        {t("quote_rfacto").replace("{pct}", String(takePct))}
-        {": "}
-        {money(quote.rfactoFee, quote.currency)}
-      </Text>
-      <Text style={{ color: colors.muted, fontSize: 12 }}>
-        {t("quote_hint")}
-      </Text>
+      {admin ? (
+        <>
+          <Text style={{ color: colors.muted }}>
+            {t("quote_client_pays")}
+            {": "}
+            {money(quote.clientPays, quote.currency)}
+          </Text>
+          <Text style={{ color: colors.muted }}>
+            {kind === "course"
+              ? t("quote_you_earn_driver")
+              : t("quote_you_earn_carry")}
+            {": "}
+            {money(quote.partnerEarns, quote.currency)}
+          </Text>
+          <Text style={{ color: colors.muted }}>
+            {t("quote_rfacto").replace("{pct}", String(takePct))}
+            {": "}
+            {money(quote.rfactoFee, quote.currency)}
+          </Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            {t("quote_hint_admin")}
+          </Text>
+        </>
+      ) : (
+        <>
+          <Text style={{ color: colors.muted }}>{mineLabel}</Text>
+          <Text
+            style={{ color: colors.foreground, fontSize: 22, fontWeight: "700" }}
+          >
+            {money(mine, quote.currency)}
+          </Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            {t("quote_hint")}
+          </Text>
+        </>
+      )}
     </View>
   );
 }

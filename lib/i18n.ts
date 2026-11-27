@@ -586,7 +586,9 @@ const dict = {
     quote_carrier_gets: "Le transporteur reçoit",
     quote_rfacto: "Rfacto ({pct}%)",
     quote_hint:
-      "Barème automatique selon le pays, la distance, le véhicule et le profil. Le paiement intégré viendra plus tard ; ce tarif s’affiche déjà sur l’annonce.",
+      "Tarif automatique selon le pays, la distance, le véhicule et votre rôle.",
+    quote_hint_admin:
+      "Vue admin : client, partenaire et commission Rfacto.",
     publish_intent_product: "Produit",
     listing_hint:
       "La photo et les informations sont publiées dans la communauté. Le contact se fait directement, sans paiement intégré.",
@@ -2449,7 +2451,9 @@ const dict = {
     quote_carrier_gets: "The carrier receives",
     quote_rfacto: "Rfacto ({pct}%)",
     quote_hint:
-      "Automatic fare from country, distance, vehicle and profile. Built-in payment comes later; this amount already shows on the listing.",
+      "Automatic fare from country, distance, vehicle and your role.",
+    quote_hint_admin:
+      "Admin view: client, partner and Rfacto commission.",
     publish_intent_product: "Product",
     listing_hint:
       "The photo and details are published in the community. Contact is direct, with no built-in payment.",

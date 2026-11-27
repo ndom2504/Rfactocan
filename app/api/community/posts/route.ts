@@ -28,7 +28,24 @@ import {
   routeLaneLabel,
   stripRouteText,
 } from "@/lib/route-geo";
-import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
+import {
+  parseQuoteFromText,
+  stripQuoteText,
+  type QuoteBreakdown,
+} from "@/lib/quote";
+
+function fareLineForViewer(
+  fare: QuoteBreakdown | null,
+  opts: { isAdmin: boolean; perspective: "partner" | "client" }
+) {
+  if (!fare) return null;
+  if (opts.isAdmin) {
+    return `${fare.clientPays} · ${fare.partnerEarns} · Rfacto ${fare.rfactoFee} ${fare.currency}`;
+  }
+  const amount =
+    opts.perspective === "partner" ? fare.partnerEarns : fare.clientPays;
+  return `${amount} ${fare.currency}`;
+}
 import { toReadableMediaUrl } from "@/lib/storage";
 import { publicContactVerified } from "@/lib/kyc-policy";
 import {
@@ -339,11 +356,13 @@ export async function GET(request: Request) {
       ),
       body: [
         routeLaneLabel(route, trip.fromCity, trip.toCity),
-        fare
-          ? `${fare.clientPays} ${fare.currency}`
-          : meta.kind === "course"
-            ? `${trip.weightKg} place(s) · ${trip.pricePerKgCad} ${trip.currency}`
-            : `${trip.weightKg} kg · ${trip.pricePerKgCad} ${trip.currency}/kg`,
+        fareLineForViewer(fare, {
+          isAdmin: session.role === "ADMIN",
+          perspective: trip.userId === session.id ? "partner" : "client",
+        }) ??
+          (meta.kind === "course"
+            ? `${trip.weightKg} place(s)`
+            : `${trip.weightKg} kg`),
         rest || trip.acceptedGoods,
       ]
         .filter(Boolean)
@@ -400,7 +419,10 @@ export async function GET(request: Request) {
         meta.kind === "course"
           ? `${parcel.weightKg} place(s)`
           : `${parcel.weightKg} kg`,
-        fare ? `${fare.clientPays} ${fare.currency}` : null,
+        fareLineForViewer(fare, {
+          isAdmin: session.role === "ADMIN",
+          perspective: parcel.userId === session.id ? "client" : "partner",
+        }),
         stripQuoteText(stripRouteText(stripLyftText(parcel.description))),
       ]
         .filter(Boolean)
