@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { bookingStatusLabel, useI18n } from "@/lib/i18n";
 import { Badge, Card, ErrorText, Muted, Screen } from "@/components/ui";
 import { colors } from "@/lib/theme";
 
@@ -25,6 +26,7 @@ type RequestItem = {
 };
 
 export default function RequestsScreen() {
+  const { locale } = useI18n();
   const router = useRouter();
   const [items, setItems] = useState<RequestItem[]>([]);
   const [error, setError] = useState("");
@@ -134,7 +136,7 @@ export default function RequestsScreen() {
                       : ""}
                   </Muted>
                   <Muted>{item.description}</Muted>
-                  <Badge>{item.status}</Badge>
+                  <Badge>{bookingStatusLabel(locale, item.status)}</Badge>
                 </Card>
               </Pressable>
             </Link>

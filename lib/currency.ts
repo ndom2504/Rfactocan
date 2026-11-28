@@ -212,10 +212,12 @@ export function toStripeAmountUnits(
   majorAmount: number,
   currency: MoneyCurrency
 ) {
+  if (!(Number.isFinite(majorAmount) && majorAmount > 0)) return 0;
   if (isZeroDecimalCurrency(currency)) {
-    return Math.max(100, Math.round(majorAmount));
+    return Math.max(1, Math.round(majorAmount));
   }
-  return Math.max(100, Math.round(majorAmount * 100));
+  // Stripe CAD/USD/EUR minimum is $0.50, not $1.00 — 0.50 CAD must stay 50 cents.
+  return Math.max(50, Math.round(majorAmount * 100));
 }
 
 export function formatMoney(

@@ -16,7 +16,7 @@ import {
   type SpaceTab,
 } from "@/lib/booking-space";
 import { formatDate, formatMoney } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { bookingStatusLabel, useI18n } from "@/lib/i18n";
 import { Badge, Card, ErrorText, Muted, Screen } from "@/components/ui";
 import { colors } from "@/lib/theme";
 
@@ -40,7 +40,7 @@ type Booking = {
 type RoleFilter = "all" | "traveler" | "sender";
 
 export default function BookingsScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const [items, setItems] = useState<Booking[]>([]);
   const [pendingRequests, setPendingRequests] = useState(0);
@@ -217,7 +217,7 @@ export default function BookingsScreen() {
                   <Muted>
                     {item.sender.displayName} ↔ {item.trip.user.displayName}
                   </Muted>
-                  <Badge>{item.status}</Badge>
+                  <Badge>{bookingStatusLabel(locale, item.status)}</Badge>
                 </Card>
               </Pressable>
             </Link>

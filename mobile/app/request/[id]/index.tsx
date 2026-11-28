@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { useI18n } from "@/lib/i18n";
+import { bookingStatusLabel, useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
 import {
   Badge,
@@ -35,7 +35,7 @@ type RequestDetail = {
 export default function RequestDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [request, setRequest] = useState<RequestDetail | null>(null);
   const [error, setError] = useState("");
@@ -110,13 +110,7 @@ export default function RequestDetailScreen() {
               : ""}
           </Muted>
           <Muted>Expéditeur : {request.user.displayName}</Muted>
-          <Badge>
-            {request.status === "OPEN"
-              ? "Ouvert"
-              : request.status === "CANCELLED"
-                ? "Annulé"
-                : request.status}
-          </Badge>
+          <Badge>{bookingStatusLabel(locale, request.status)}</Badge>
           <Text
             style={{ marginTop: 10, color: colors.foreground, lineHeight: 22 }}
           >

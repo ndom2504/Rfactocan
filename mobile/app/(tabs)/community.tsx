@@ -186,10 +186,11 @@ function ActionCell({
         disabled={locked}
         onPress={onPress}
         style={{
-          minHeight: 40,
+          minHeight: 48,
           alignItems: "center",
           justifyContent: "center",
-          paddingHorizontal: 4,
+          paddingHorizontal: 2,
+          paddingVertical: 6,
           opacity: locked ? 0.4 : 1,
         }}
       >
@@ -197,9 +198,10 @@ function ActionCell({
           <ActivityIndicator size="small" color={colors.accent} />
         ) : (
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             style={{
-              fontSize: 12,
+              fontSize: 11,
+              lineHeight: 14,
               fontWeight: "700",
               textAlign: "center",
               color: active ? colors.accent : colors.muted,
@@ -1002,6 +1004,7 @@ export default function CommunityScreen() {
                 style={{
                   marginTop: 4,
                   flexDirection: "row",
+                  flexWrap: "wrap",
                   paddingHorizontal: 4,
                   paddingVertical: 4,
                   borderTopWidth: 1,

@@ -15,7 +15,7 @@ import {
   type SpaceTab,
 } from "@/lib/booking-space";
 import { formatDate, formatMoney } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { bookingStatusLabel, useI18n } from "@/lib/i18n";
 import { Badge, Card, ErrorText, Muted, Screen } from "@/components/ui";
 import { colors } from "@/lib/theme";
 
@@ -37,7 +37,7 @@ type Trip = {
 };
 
 export default function TripsScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [error, setError] = useState("");
@@ -207,7 +207,7 @@ export default function TripsScreen() {
                   {item.user?.displayName ? (
                     <Muted>{item.user.displayName}</Muted>
                   ) : null}
-                  <Badge>{item.status}</Badge>
+                  <Badge>{bookingStatusLabel(locale, item.status)}</Badge>
                 </Card>
               </Pressable>
             </Link>
