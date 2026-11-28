@@ -8,6 +8,46 @@ export type ParsedChatReply = {
 const HEADER =
   /^(?:⟦|\[)rf-reply\|([^\n⟧\]]+)(?:⟧|\])?\s*(?:\n([\s\S]*))?$/i;
 
+export function encodeChatReply(
+  id: string,
+  name: string,
+  excerpt: string,
+  body: string
+) {
+  const cleanName = name
+    .replace(/\|/g, " ")
+    .replace(/[⟧\]]/g, "")
+    .slice(0, 40);
+  const cleanExcerpt = excerpt
+    .replace(/\n/g, " ")
+    .replace(/\|/g, " ")
+    .replace(/[⟧\]]/g, "")
+    .slice(0, 90);
+  return `⟦rf-reply|${id}|${cleanName}|${cleanExcerpt}⟧\n${body}`;
+}
+
+export function chatReplyExcerpt(
+  body?: string | null,
+  attachmentUrl?: string | null
+) {
+  const parsed = parseChatReply(body).body.trim();
+  if (parsed && !isAttachmentPlaceholder(parsed)) return parsed.slice(0, 90);
+  if (attachmentUrl) return "📎";
+  return "";
+}
+
+function isAttachmentPlaceholder(text: string) {
+  const t = text.trim();
+  return (
+    !t ||
+    t === "Pièce jointe" ||
+    t === "Attachment" ||
+    t === "📎" ||
+    t === "🎥" ||
+    t.toLowerCase() === "[video]"
+  );
+}
+
 export function parseChatReply(raw?: string | null): ParsedChatReply {
   const text = raw || "";
   const match = HEADER.exec(text.trim());

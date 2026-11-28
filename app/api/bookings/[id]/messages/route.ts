@@ -134,8 +134,13 @@ export async function GET(_request: Request, { params }: Params) {
     },
   });
 
+  const meRole =
+    session.id === booking.trip.userId ? "traveler" : "sender";
   return NextResponse.json({
     messages,
+    meRole,
+    bookingStatus: booking.status,
+    currency: booking.trip.currency || "CAD",
     peer: peerUser
       ? {
           id: peerUser.id,

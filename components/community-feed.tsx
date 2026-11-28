@@ -61,6 +61,8 @@ type FeedPost = {
     connectedByMe?: boolean;
   };
   listing?: ListingCard | null;
+  fromCity?: string | null;
+  toCity?: string | null;
 };
 
 const kindLabelKey: Record<string, DictKey> = {
@@ -99,6 +101,7 @@ export function CommunityFeed() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"" | CommunityFeedFilterId>("");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [commentingId, setCommentingId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -132,12 +135,21 @@ export function CommunityFeed() {
     }
   }, []);
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query), 350);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const qs = filter ? `?kind=${filter}` : "";
-      const res = await fetch(`/api/community/posts${qs}`);
+      const params = new URLSearchParams();
+      if (filter) params.set("kind", filter);
+      if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
+      params.set("limit", "80");
+      const qs = params.toString();
+      const res = await fetch(`/api/community/posts${qs ? `?${qs}` : ""}`);
       const text = await res.text();
       let data: { posts?: FeedPost[]; error?: string } = {};
       try {
@@ -152,7 +164,7 @@ export function CommunityFeed() {
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, debouncedQuery]);
 
   useEffect(() => {
     void load();
@@ -317,13 +329,22 @@ export function CommunityFeed() {
 
   const needle = query.trim().toLowerCase();
   const visiblePosts = needle
-    ? posts.filter((post) =>
-        [post.title, post.body, post.author.displayName, post.author.bio, post.author.country]
+    ? posts.filter((post) => {
+        const hay = [
+          post.title,
+          post.body,
+          post.fromCity,
+          post.toCity,
+          post.author.displayName,
+          post.author.country,
+        ]
           .filter(Boolean)
           .join(" ")
-          .toLowerCase()
-          .includes(needle)
-      )
+          .toLowerCase();
+        return needle
+          .split(/\s+/)
+          .every((token) => token && hay.includes(token));
+      })
     : posts;
 
   return (

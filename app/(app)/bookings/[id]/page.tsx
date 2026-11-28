@@ -683,6 +683,7 @@ export default function BookingDetailPage({
         bookingId={id}
         meId={meId}
         closed={["CANCELLED", "REFUSED"].includes(booking.status)}
+        onBookingChanged={() => void load()}
       />
     </div>
   );

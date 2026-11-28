@@ -23,6 +23,7 @@ import {
 import { useCallActions } from "@/components/call-provider";
 import { AttachmentPreview } from "@/components/attachment-preview";
 import { ChatComposer } from "@/components/chat-composer";
+import { SwipeToReply } from "@/components/swipe-to-reply";
 import { Chip, ChipRow } from "@/components/chip";
 import {
   DmReactionChips,
@@ -63,6 +64,11 @@ import {
   stripServicePaymentLinks,
   type ServicePayment,
 } from "@/lib/service-payments";
+import {
+  chatReplyExcerpt,
+  encodeChatReply,
+  parseChatReply,
+} from "@/lib/chat-reply";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import {
@@ -165,6 +171,7 @@ export default function DirectChatScreen() {
   const [proposePrice, setProposePrice] = useState("");
   const offerFetchRef = useRef<Set<string>>(new Set());
   const [draft, setDraft] = useState("");
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -708,14 +715,26 @@ export default function DirectChatScreen() {
   async function send() {
     const body = draft.trim();
     if (!body || !id) return;
+    const quoted = replyTo;
+    const payload = quoted
+      ? encodeChatReply(
+          quoted.id,
+          quoted.senderId === user?.id
+            ? user?.displayName || "Vous"
+            : peer || "",
+          chatReplyExcerpt(quoted.body, quoted.attachmentUrl),
+          body
+        )
+      : body;
     setSending(true);
     setError("");
     try {
       await api(`/api/dm/${id}/messages`, {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body: payload }),
       });
       setDraft("");
+      setReplyTo(null);
       notifyTyping(false);
       await load();
     } catch (e) {
@@ -946,10 +965,15 @@ export default function DirectChatScreen() {
           ref={listRef}
           data={messages}
           keyExtractor={(item) => item.id}
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
           contentContainerStyle={{
             paddingTop: 12,
-            paddingBottom: reactingToId ? 120 : 12,
+            paddingBottom: reactingToId ? 28 : 24,
             gap: 8,
+            flexGrow: 1,
+            justifyContent: "flex-end",
           }}
           onContentSizeChange={() => {
             if (reactingToId) {
@@ -969,7 +993,12 @@ export default function DirectChatScreen() {
             listRef.current?.scrollToEnd({ animated: true });
           }}
           onScrollBeginDrag={() => setReactingToId(null)}
-          ListFooterComponent={peerTyping ? <TypingBubble /> : null}
+          ListFooterComponent={
+            <View style={{ paddingBottom: 8 }}>
+              {peerTyping ? <TypingBubble /> : null}
+              <View style={{ height: 20 }} />
+            </View>
+          }
           ListHeaderComponent={
             invoices.length ? (
               <View style={{ marginBottom: 8, gap: 6 }}>
@@ -1083,8 +1112,10 @@ export default function DirectChatScreen() {
             const dayLabel = showDayChip
               ? formatChatDayLabel(item.createdAt)
               : "";
+            const quoted = parseChatReply(displayBody);
+            const isLast = index === messages.length - 1;
             return (
-              <View style={{ width: "100%" }}>
+              <View style={{ width: "100%", marginBottom: isLast ? 12 : 0 }}>
               {showDayChip && dayLabel ? (
                 <View
                   style={{
@@ -1114,6 +1145,7 @@ export default function DirectChatScreen() {
                   </View>
                 </View>
               ) : null}
+              <SwipeToReply onReply={() => setReplyTo(item)}>
               <View
                 style={{
                   alignSelf: mine ? "flex-end" : "flex-start",
@@ -1166,6 +1198,27 @@ export default function DirectChatScreen() {
                       minHeight: voice ? 56 : undefined,
                     }}
                   >
+                {quoted.quoteExcerpt || quoted.quoteName ? (
+                  <View style={{ marginBottom: 6 }}>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "700",
+                        color: mutedOnBubble,
+                      }}
+                    >
+                      {quoted.quoteName || t("dm_reply")}
+                    </Text>
+                    {quoted.quoteExcerpt ? (
+                      <Text
+                        numberOfLines={2}
+                        style={{ fontSize: 12, color: mutedOnBubble }}
+                      >
+                        {quoted.quoteExcerpt}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
                 {voice && url ? (
                   <VoiceNoteBubble
                     url={url}
@@ -1205,9 +1258,9 @@ export default function DirectChatScreen() {
                     </Pressable>
                   </View>
                 ) : null}
-                {showBody ? (
+                {showBody && quoted.body ? (
                   <Text style={{ color: labelColor, marginTop: url && !voice ? 4 : 0 }}>
-                    {displayBody}
+                    {quoted.body}
                     {item.editedAt ? (
                       <Text style={{ color: mutedOnBubble, fontSize: 11 }}>
                         {" "}
@@ -1411,38 +1464,13 @@ export default function DirectChatScreen() {
                   onToggle={(emoji) => void reactToMessage(item.id, emoji)}
                 />
               </View>
+              </SwipeToReply>
               </View>
             );
           }}
         />
         {peerId ? (
           <View style={{ marginTop: 4 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-              {canInvoice ? (
-                <Pressable
-                  onPress={() => setShowPayForm((v) => !v)}
-                  disabled={payBusy}
-                  style={{ paddingVertical: 8, opacity: payBusy ? 0.5 : 1 }}
-                >
-                  <Text
-                    style={{ color: colors.foreground, fontWeight: "700", fontSize: 14 }}
-                  >
-                    {showPayForm ? t("cancel") : t("svc_pay_request")}
-                  </Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                onPress={() => setShowOfferForm((v) => !v)}
-                disabled={offerBusy}
-                style={{ paddingVertical: 8, opacity: offerBusy ? 0.5 : 1 }}
-              >
-                <Text
-                  style={{ color: colors.foreground, fontWeight: "700", fontSize: 14 }}
-                >
-                  {showOfferForm ? t("cancel") : t("prod_offer_request")}
-                </Text>
-              </Pressable>
-            </View>
             {showOfferForm ? (
               <View style={{ gap: 4, marginBottom: 8 }}>
                 <Muted>{t("prod_offer_request_hint")}</Muted>
@@ -1564,6 +1592,50 @@ export default function DirectChatScreen() {
                 />
               </View>
             ) : null}
+          </View>
+        ) : null}
+        {replyTo && !editingId ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingTop: 8,
+              paddingBottom: 4,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+              backgroundColor: colors.background,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "700",
+                  color: colors.accent,
+                }}
+              >
+                {t("dm_replying_to").replace(
+                  "{name}",
+                  replyTo.senderId === user?.id
+                    ? user.displayName || "Vous"
+                    : peer || ""
+                )}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 12, color: colors.muted }}
+              >
+                {chatReplyExcerpt(replyTo.body, replyTo.attachmentUrl)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setReplyTo(null)}
+              accessibilityLabel={t("cancel")}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={20} color={colors.muted} />
+            </Pressable>
           </View>
         ) : null}
         {editingId ? (

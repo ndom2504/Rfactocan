@@ -885,29 +885,6 @@ export default function DirectMessageChatPage() {
         </div>
       </div>
 
-      {peer && meId && (
-        <div className="flex flex-wrap gap-2">
-          {canInvoice && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowPayForm((v) => !v)}
-            >
-              {showPayForm ? t("cancel") : t("svc_pay_request")}
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowOfferForm((v) => !v)}
-          >
-            {showOfferForm ? t("cancel") : t("prod_offer_request")}
-          </Button>
-        </div>
-      )}
-
       {showOfferForm && peer && (
         <form
           onSubmit={onSendOffer}

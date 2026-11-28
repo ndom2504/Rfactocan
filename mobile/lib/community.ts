@@ -49,6 +49,8 @@ export type CommunityPost = {
   kind: string;
   title?: string | null;
   body: string;
+  fromCity?: string | null;
+  toCity?: string | null;
   attachments?: CommunityAttachment[];
   createdAt: string;
   href?: string | null;
@@ -118,15 +120,17 @@ export function attachmentIsVideo(att: {
 export function postMatchesQuery(post: CommunityPost, query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [
+  const hay = [
     post.title,
     post.body,
+    post.fromCity,
+    post.toCity,
     post.author?.displayName,
     post.kind,
     KIND_LABELS[post.kind],
   ]
     .filter(Boolean)
     .join(" ")
-    .toLowerCase()
-    .includes(q);
+    .toLowerCase();
+  return q.split(/\s+/).every((token) => token && hay.includes(token));
 }

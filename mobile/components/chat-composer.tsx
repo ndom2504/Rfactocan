@@ -64,7 +64,14 @@ export function ChatComposer({
   const canSend = !locked && draft.trim().length > 0;
 
   return (
-    <View style={{ paddingBottom: bottomPad }}>
+    <View
+      style={{
+        paddingBottom: bottomPad,
+        backgroundColor: colors.background,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+      }}
+    >
       {voice.recording ? (
         <View
           style={{

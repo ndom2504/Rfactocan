@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/components/locale-provider";
+import { parseFareOffer } from "@/lib/fare-offer";
 import { cn } from "@/lib/utils";
 
 export type ChatMessage = {
@@ -35,6 +37,7 @@ type Props = {
   meId: string;
   closed?: boolean;
   className?: string;
+  onBookingChanged?: () => void;
 };
 
 function formatMessageTime(iso: string, locale: string) {
@@ -62,7 +65,13 @@ function isAttachmentOnlyBody(body: string) {
   return body === "Pièce jointe" || body === "Attachment";
 }
 
-export function BookingChat({ bookingId, meId, closed, className }: Props) {
+export function BookingChat({
+  bookingId,
+  meId,
+  closed,
+  className,
+  onBookingChanged,
+}: Props) {
   const { t, locale } = useI18n();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [peer, setPeer] = useState<Peer | null>(null);
@@ -76,6 +85,12 @@ export function BookingChat({ bookingId, meId, closed, className }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [peerTyping, setPeerTyping] = useState(false);
+  const [meRole, setMeRole] = useState<"traveler" | "sender" | "">("");
+  const [bookingStatus, setBookingStatus] = useState("");
+  const [currency, setCurrency] = useState("CAD");
+  const [showFareForm, setShowFareForm] = useState(false);
+  const [fareAmount, setFareAmount] = useState("");
+  const [fareBusy, setFareBusy] = useState(false);
   const typingOnRef = useRef(false);
   const typingPingAt = useRef(0);
   const typingIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,6 +102,15 @@ export function BookingChat({ bookingId, meId, closed, className }: Props) {
       setMessages(data.messages ?? []);
       if (data.peer) setPeer(data.peer);
       setPeerTyping(Boolean(data.peerTyping));
+      if (data.meRole === "traveler" || data.meRole === "sender") {
+        setMeRole(data.meRole);
+      }
+      if (typeof data.bookingStatus === "string") {
+        setBookingStatus(data.bookingStatus);
+      }
+      if (typeof data.currency === "string" && data.currency) {
+        setCurrency(data.currency);
+      }
     }
   }
 
@@ -172,6 +196,66 @@ export function BookingChat({ bookingId, meId, closed, className }: Props) {
       return null;
     }
     return data.url as string;
+  }
+
+  const fareOpen = ["PROPOSED", "AWAITING_PAYMENT"].includes(bookingStatus);
+
+  async function sendFareOffer(e: React.FormEvent) {
+    e.preventDefault();
+    const amount = Number(String(fareAmount).replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError(t("fare_offer_need_amount"));
+      return;
+    }
+    setFareBusy(true);
+    setError("");
+    const res = await fetch(`/api/bookings/${bookingId}/fare-offer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setFareBusy(false);
+    if (!res.ok) {
+      setError(data.error ?? t("fare_offer_need_amount"));
+      return;
+    }
+    setFareAmount("");
+    setShowFareForm(false);
+    await loadMessages();
+    onBookingChanged?.();
+  }
+
+  async function acceptFareOffer() {
+    setFareBusy(true);
+    setError("");
+    const res = await fetch(`/api/bookings/${bookingId}/fare-offer/accept`, {
+      method: "POST",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setFareBusy(false);
+      setError(data.error ?? "Erreur");
+      return;
+    }
+    if (data.status === "AWAITING_PAYMENT") {
+      const pay = await fetch(`/api/payments/${bookingId}/checkout`, {
+        method: "POST",
+      });
+      const pdata = await pay.json().catch(() => ({}));
+      setFareBusy(false);
+      if (pay.ok && pdata.checkoutUrl) {
+        window.location.href = pdata.checkoutUrl as string;
+        return;
+      }
+      if (!pay.ok) {
+        setError(pdata.error ?? "Paiement impossible");
+      }
+    } else {
+      setFareBusy(false);
+    }
+    await loadMessages();
+    onBookingChanged?.();
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -323,9 +407,49 @@ export function BookingChat({ bookingId, meId, closed, className }: Props) {
                       </a>
                     </div>
                   )}
-                  {m.body && !isAttachmentOnlyBody(m.body) && (
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  )}
+                  {m.body && !isAttachmentOnlyBody(m.body) && (() => {
+                    const parsed = parseFareOffer(m.body);
+                    if (parsed.offer) {
+                      const canAccept =
+                        meRole === "sender" &&
+                        fareOpen &&
+                        !mine &&
+                        !closed;
+                      return (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
+                            {t("fare_offer_title")}
+                          </p>
+                          <p className="text-lg font-semibold">
+                            {parsed.offer.amount} {parsed.offer.currency}
+                          </p>
+                          {parsed.rest ? (
+                            <p className="whitespace-pre-wrap break-words text-sm opacity-90">
+                              {parsed.rest}
+                            </p>
+                          ) : null}
+                          {canAccept ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={fareBusy}
+                              onClick={() => void acceptFareOffer()}
+                              className={
+                                mine
+                                  ? "bg-white text-[var(--foreground)]"
+                                  : undefined
+                              }
+                            >
+                              {fareBusy ? t("loading") : t("fare_offer_accept")}
+                            </Button>
+                          ) : null}
+                        </div>
+                      );
+                    }
+                    return (
+                      <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    );
+                  })()}
                 </div>
                 <p
                   className={cn(
@@ -373,6 +497,46 @@ export function BookingChat({ bookingId, meId, closed, className }: Props) {
       {closed ? (
         <p className="mt-4 text-sm text-[var(--muted)]">{t("chat_closed")}</p>
       ) : (
+        <>
+        {meRole === "traveler" && fareOpen ? (
+          <div className="mt-4 space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowFareForm((v) => !v)}
+            >
+              {showFareForm ? t("cancel") : t("fare_offer_send")}
+            </Button>
+            {showFareForm ? (
+              <form
+                onSubmit={(e) => void sendFareOffer(e)}
+                className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3"
+              >
+                <p className="text-xs text-[var(--muted)]">
+                  {t("fare_offer_hint")}
+                </p>
+                <Label className="text-xs" htmlFor="fare-amount">
+                  {t("fare_offer_amount")} ({currency})
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="fare-amount"
+                    inputMode="decimal"
+                    value={fareAmount}
+                    onChange={(e) =>
+                      setFareAmount(e.target.value.replace(/[^0-9.,]/g, ""))
+                    }
+                    placeholder="45.00"
+                  />
+                  <Button type="submit" disabled={fareBusy}>
+                    {fareBusy ? t("loading") : t("send")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
         <form onSubmit={onSubmit} className="mt-4 space-y-3">
           {previewUrl && (
             <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2">
@@ -447,6 +611,7 @@ export function BookingChat({ bookingId, meId, closed, className }: Props) {
           <p className="text-xs text-[var(--muted)]">{t("attach_hint")}</p>
           {error && <p className="text-sm text-red-700">{error}</p>}
         </form>
+        </>
       )}
     </Card>
   );

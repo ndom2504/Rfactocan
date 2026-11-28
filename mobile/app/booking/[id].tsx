@@ -25,6 +25,7 @@ import {
   Screen,
   Title,
 } from "@/components/ui";
+import { parseFareOffer } from "@/lib/fare-offer";
 import { colors } from "@/lib/theme";
 
 type Message = {
@@ -123,6 +124,11 @@ export default function BookingDetailScreen() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [meRole, setMeRole] = useState<"traveler" | "sender" | "">("");
+  const [chatStatus, setChatStatus] = useState("");
+  const [fareCurrency, setFareCurrency] = useState("CAD");
+  const [showFareForm, setShowFareForm] = useState(false);
+  const [fareAmount, setFareAmount] = useState("");
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!id) return;
@@ -135,6 +141,9 @@ export default function BookingDetailScreen() {
           messages: Message[];
           peerTyping?: boolean;
           peer?: BookingPeer | null;
+          meRole?: string;
+          bookingStatus?: string;
+          currency?: string;
         }>(`/api/bookings/${id}/messages`),
         api<Tracking>(`/api/bookings/${id}/tracking`).catch(() => null),
         api<Handover>(`/api/bookings/${id}/handover`).catch(() => null),
@@ -143,6 +152,13 @@ export default function BookingDetailScreen() {
       setMessages(msgData.messages ?? []);
       setPeer(msgData.peer ?? null);
       setPeerTyping(msgData.peerTyping === true);
+      if (msgData.meRole === "traveler" || msgData.meRole === "sender") {
+        setMeRole(msgData.meRole);
+      }
+      if (typeof msgData.bookingStatus === "string") {
+        setChatStatus(msgData.bookingStatus);
+      }
+      if (msgData.currency) setFareCurrency(msgData.currency);
       setTracking(trackingData);
       setHandover(handoverData);
     } catch (e) {
@@ -198,6 +214,56 @@ export default function BookingDetailScreen() {
       }).catch(() => {});
     };
   }, [id]);
+
+  async function sendFareOffer() {
+    if (!id) return;
+    const amount = Number(String(fareAmount).replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError(t("fare_offer_need_amount"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/bookings/${id}/fare-offer`, {
+        method: "POST",
+        body: JSON.stringify({ amount }),
+      });
+      setFareAmount("");
+      setShowFareForm(false);
+      await load({ silent: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("fare_offer_need_amount"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptFareOffer() {
+    if (!id) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ status?: string }>(
+        `/api/bookings/${id}/fare-offer/accept`,
+        { method: "POST" }
+      );
+      if (result.status === "AWAITING_PAYMENT") {
+        const pay = await api<{ checkoutUrl?: string }>(
+          `/api/payments/${id}/checkout`,
+          { method: "POST" }
+        );
+        if (pay.checkoutUrl) {
+          await WebBrowser.openBrowserAsync(pay.checkoutUrl);
+        }
+      }
+      await load({ silent: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("retry"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sendMessage() {
     if (!id || !draft.trim()) return;
@@ -643,15 +709,53 @@ export default function BookingDetailScreen() {
           }
           renderItem={({ item }) => {
             const mine = item.senderId === user?.id;
+            const parsed = parseFareOffer(item.body);
+            const fareOpen = ["PROPOSED", "AWAITING_PAYMENT"].includes(
+              chatStatus || booking.status
+            );
+            const canAccept =
+              (meRole === "sender" || isSender) &&
+              fareOpen &&
+              !mine &&
+              !["CANCELLED", "REFUSED"].includes(booking.status);
             return (
               <Card>
                 <Muted>
                   {item.sender?.displayName ??
                     (mine ? "Vous" : "Participant")}
                 </Muted>
-                <Text style={{ color: colors.foreground, marginTop: 4 }}>
-                  {item.body}
-                </Text>
+                {parsed.offer ? (
+                  <View style={{ marginTop: 4, gap: 6 }}>
+                    <Muted>{t("fare_offer_title")}</Muted>
+                    <Text
+                      style={{
+                        color: colors.foreground,
+                        fontSize: 18,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {parsed.offer.amount} {parsed.offer.currency}
+                    </Text>
+                    {parsed.rest ? (
+                      <Text style={{ color: colors.foreground }}>
+                        {parsed.rest}
+                      </Text>
+                    ) : null}
+                    {canAccept ? (
+                      <Button
+                        label={
+                          busy ? t("loading") : t("fare_offer_accept")
+                        }
+                        onPress={() => void acceptFareOffer()}
+                        loading={busy}
+                      />
+                    ) : null}
+                  </View>
+                ) : (
+                  <Text style={{ color: colors.foreground, marginTop: 4 }}>
+                    {item.body}
+                  </Text>
+                )}
                 {mine ? (
                   <Muted>
                     {item.readAt ? t("message_read") : t("message_delivered")}
@@ -671,6 +775,40 @@ export default function BookingDetailScreen() {
             backgroundColor: colors.background,
           }}
         >
+          {isTraveler &&
+          ["PROPOSED", "AWAITING_PAYMENT"].includes(
+            chatStatus || booking.status
+          ) ? (
+            <View style={{ marginBottom: 8, gap: 6 }}>
+              <Button
+                label={
+                  showFareForm ? t("cancel") : t("fare_offer_send")
+                }
+                variant="outline"
+                onPress={() => setShowFareForm((v) => !v)}
+              />
+              {showFareForm ? (
+                <>
+                  <Muted>{t("fare_offer_hint")}</Muted>
+                  <Field
+                    label={`${t("fare_offer_amount")} (${fareCurrency})`}
+                    value={fareAmount}
+                    onChangeText={(next) =>
+                      setFareAmount(next.replace(/[^0-9.,]/g, ""))
+                    }
+                    placeholder="45.00"
+                    keyboardType="decimal-pad"
+                  />
+                  <Button
+                    label={t("send")}
+                    onPress={() => void sendFareOffer()}
+                    loading={busy}
+                    disabled={!fareAmount.trim()}
+                  />
+                </>
+              ) : null}
+            </View>
+          ) : null}
           <Field
             label="Nouveau message"
             value={draft}

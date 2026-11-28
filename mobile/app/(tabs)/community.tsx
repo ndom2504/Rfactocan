@@ -221,6 +221,7 @@ export default function CommunityScreen() {
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [filter, setFilter] = useState<CommunityFilter>("");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -250,13 +251,19 @@ export default function CommunityScreen() {
     }
   ).current;
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 350);
+    return () => clearTimeout(t);
+  }, [query]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const path = filter
-        ? `/api/community/posts?kind=${encodeURIComponent(filter)}&limit=40`
-        : "/api/community/posts?limit=40";
+      const params = new URLSearchParams({ limit: "80" });
+      if (filter) params.set("kind", filter);
+      if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
+      const path = `/api/community/posts?${params.toString()}`;
       const data = await api<{ posts: CommunityPost[] }>(path);
       setPosts(data.posts ?? []);
     } catch (e) {
@@ -264,7 +271,7 @@ export default function CommunityScreen() {
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, debouncedQuery]);
 
   useFocusEffect(
     useCallback(() => {
