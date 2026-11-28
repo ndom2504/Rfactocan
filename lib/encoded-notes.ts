@@ -5,6 +5,8 @@ import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
 
 const OPEN_BLOCK = /\[\[RFACTO_[A-Z0-9_]+\]\][\s\S]*?\[\[RFACTO_[A-Z0-9_]+\]\]/gi;
 const BARE_MARKER = /\[\[RFACTO_[A-Z0-9_]+\]\]/gi;
+const MACHINE_LINE =
+  /\b(fromAddress|fromCity|fromCountry|fromLng|fromLat|toAddress|toCity|toCountry|toLng|toLat|distanceKm|durationMin|kind|role|clientPays|partnerEarns|rfactoFee|takeRate|listedUnitPrice|plate|license|photo)=[^\s]+/gi;
 
 /** Human-readable leftover after encoded lyft / route / quote / vehicle blocks. */
 export function publicListingNotes(raw: string | null | undefined): {
@@ -15,6 +17,7 @@ export function publicListingNotes(raw: string | null | undefined): {
   const notes = stripQuoteText(stripRouteText(stripLyftText(parsed.userNotes)))
     .replace(OPEN_BLOCK, "")
     .replace(BARE_MARKER, "")
+    .replace(MACHINE_LINE, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   const vehiclePhotoUrl = parsed.vehicle?.photoUrl?.trim() || null;

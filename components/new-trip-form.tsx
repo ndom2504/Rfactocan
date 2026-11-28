@@ -62,6 +62,8 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [route, setRoute] = useState<RoutePath | null>(null);
   const [transportType, setTransportType] = useState("CAR");
   const [units, setUnits] = useState(isRide ? "1" : "5");
+  const [listedPrice, setListedPrice] = useState("");
+  const [priceTouched, setPriceTouched] = useState(false);
   const useExactRoute = true;
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
     (opt) => opt.code
@@ -90,6 +92,12 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   useEffect(() => {
     setCarrierType(loadUserIntent().carrierType);
   }, []);
+
+  useEffect(() => {
+    if (!priceTouched && quote?.listedUnitPrice) {
+      setListedPrice(String(quote.listedUnitPrice));
+    }
+  }, [quote?.listedUnitPrice, priceTouched]);
 
   useEffect(() => {
     void fetch("/api/profile")
@@ -151,7 +159,9 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       useExactRoute ? route?.to.city ?? "" : String(fd.get("toCity") || "")
     ).trim();
     const weightKg = Number(units.replace(",", "."));
-    const pricePerKgCad = quote?.listedUnitPrice ?? 0;
+    const pricePerKgCad = Number(String(listedPrice).replace(",", ".")) ||
+      quote?.listedUnitPrice ||
+      0;
     const acceptedGoods = String(fd.get("acceptedGoods") || "").trim();
     const mode = (String(fd.get("transportMode") || transportMode) ||
       "ROAD") as TransportMode;
@@ -299,7 +309,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       fromAirportCode:
         String(fd.get("fromAirportCode") || "").trim() || undefined,
       toAirportCode: String(fd.get("toAirportCode") || "").trim() || undefined,
-      priceNegotiable: false,
+      priceNegotiable: true,
     };
 
     try {
@@ -535,13 +545,26 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
               perspective="partner"
               kind={isRide ? "course" : "colis"}
             />
-            {quote ? (
-              <input
-                type="hidden"
+            <div className="space-y-2">
+              <Label htmlFor="listedPrice">{t("quote_your_price")}</Label>
+              <Input
+                id="listedPrice"
                 name="pricePerKgCad"
-                value={quote.listedUnitPrice}
+                type="number"
+                step="0.01"
+                min="0.5"
+                value={listedPrice}
+                onChange={(e) => {
+                  setPriceTouched(true);
+                  setListedPrice(e.target.value);
+                }}
+                disabled={!quote}
+                required
               />
-            ) : null}
+              <p className="text-xs text-[var(--muted)]">
+                {t("quote_your_price_hint")}
+              </p>
+            </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="currency">{t("currency")}</Label>
@@ -562,7 +585,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
             </p>
           </div>
         </div>
-        <input type="hidden" name="priceNegotiable" value="false" />
+        <input type="hidden" name="priceNegotiable" value="true" />
         {isRide ? (
           <input type="hidden" name="acceptedGoods" value="Passagers" />
         ) : (

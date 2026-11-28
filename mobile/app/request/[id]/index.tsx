@@ -16,6 +16,7 @@ import {
   Title,
 } from "@/components/ui";
 import { colors } from "@/lib/theme";
+import { publicListingNotes } from "@/lib/encoded-notes";
 
 type RequestDetail = {
   id: string;
@@ -135,7 +136,7 @@ export default function RequestDetailScreen() {
           <Text
             style={{ marginTop: 10, color: colors.foreground, lineHeight: 22 }}
           >
-            {request.description}
+            {publicListingNotes(request.description)}
           </Text>
         </Card>
 

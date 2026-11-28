@@ -187,7 +187,10 @@ export function TripForm({
         : "5"
   );
   const [pricePerKgCad, setPricePerKgCad] = useState(
-    initial?.pricePerKgCad != null ? String(initial.pricePerKgCad) : "20"
+    initial?.pricePerKgCad != null ? String(initial.pricePerKgCad) : ""
+  );
+  const [priceTouched, setPriceTouched] = useState(
+    initial?.pricePerKgCad != null
   );
   const [currency, setCurrency] = useState<MoneyCurrency>(
     (["CAD", "USD", "EUR", "XOF", "XAF"] as const).includes(
@@ -196,9 +199,7 @@ export function TripForm({
       ? ((initial?.currency as MoneyCurrency) ?? "CAD")
       : "CAD"
   );
-  const [priceNegotiable, setPriceNegotiable] = useState(
-    Boolean(initial?.priceNegotiable)
-  );
+  const [priceNegotiable] = useState(initial?.priceNegotiable ?? true);
   const [acceptedGoods, setAcceptedGoods] = useState(
     initial?.acceptedGoods ?? t("goods_placeholder")
   );
@@ -246,6 +247,12 @@ export function TripForm({
     if (mode !== "create") return;
     void loadUserIntent().then((prefs) => setCarrierType(prefs.carrierType));
   }, [mode]);
+
+  useEffect(() => {
+    if (!priceTouched && quote?.listedUnitPrice) {
+      setPricePerKgCad(String(quote.listedUnitPrice));
+    }
+  }, [quote?.listedUnitPrice, priceTouched]);
 
   useEffect(() => {
     if (mode !== "create") return;
@@ -344,7 +351,8 @@ export function TripForm({
       setError(t("quote_need_route"));
       return;
     }
-    const price = quote.listedUnitPrice;
+    const price = Number(String(pricePerKgCad).replace(",", ".")) ||
+      quote.listedUnitPrice;
     if (!isRide && acceptedGoods.trim().length < 2) {
       setError(t("trip_need_goods"));
       return;
@@ -410,7 +418,7 @@ export function TripForm({
         ? acceptedGoods.trim() || "Passagers"
         : acceptedGoods.trim(),
       notes: encoded,
-      priceNegotiable: false,
+      priceNegotiable: true,
     });
   }
 
@@ -612,6 +620,16 @@ export function TripForm({
         perspective="partner"
         kind={isRide ? "course" : "colis"}
       />
+      <Field
+        label={t("quote_your_price")}
+        keyboardType="decimal-pad"
+        value={pricePerKgCad}
+        onChangeText={(v) => {
+          setPriceTouched(true);
+          setPricePerKgCad(v);
+        }}
+      />
+      <Muted>{t("quote_your_price_hint")}</Muted>
       <Text
         style={{
           color: colors.foreground,

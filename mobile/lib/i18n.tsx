@@ -101,8 +101,11 @@ const FR = {
   book_seats_confirm: "Confirmer la réservation",
   book_seats_duplicate: "Vous avez déjà une réservation sur ce trajet.",
   book_seats_last: "Il ne reste plus assez de places.",
-  quote_title: "Tarif estimé",
+  quote_title: "Tarif estimé Rfacto",
   quote_need_route: "Choisissez le trajet pour afficher le tarif automatique.",
+  quote_your_price: "Votre tarif (modifiable)",
+  quote_your_price_hint:
+    "Rfacto propose une estimation. Vous publiez le prix ; le client peut négocier dans la messagerie.",
   quote_you_pay: "Vous payez",
   quote_client_pays: "Le client paie",
   quote_contribution: "Contribution",
@@ -116,7 +119,7 @@ const FR = {
   quote_carrier_gets: "Le transporteur reçoit",
   quote_rfacto: "Rfacto ({pct}%)",
   quote_hint:
-    "Tarif automatique selon la distance routière Mapbox. Les frais de paiement et taxes s’affichent à part.",
+    "Estimation automatique selon le trajet. Vous pouvez la modifier. Le prix reste négociable dans le chat.",
   quote_hint_admin:
     "Vue admin : contribution, client, partenaire, commission et frais de réservation.",
   new_trip_course_title: "Annoncer une course (chauffeur)",
@@ -1036,8 +1039,11 @@ const EN: Record<keyof typeof FR, string> = {
   book_seats_confirm: "Confirm booking",
   book_seats_duplicate: "You already have a booking on this trip.",
   book_seats_last: "Not enough seats left.",
-  quote_title: "Estimated fare",
+  quote_title: "Rfacto estimated fare",
   quote_need_route: "Choose the route to show the automatic fare.",
+  quote_your_price: "Your fare (editable)",
+  quote_your_price_hint:
+    "Rfacto suggests an estimate. You publish the price; the client can negotiate in chat.",
   quote_you_pay: "You pay",
   quote_client_pays: "The client pays",
   quote_contribution: "Contribution",
@@ -1051,7 +1057,7 @@ const EN: Record<keyof typeof FR, string> = {
   quote_carrier_gets: "The carrier receives",
   quote_rfacto: "Rfacto ({pct}%)",
   quote_hint:
-    "Automatic fare from the Mapbox road distance. Payment fees and taxes are listed separately.",
+    "Automatic estimate from the route. You can change it. The price stays negotiable in chat.",
   quote_hint_admin:
     "Admin view: contribution, client, partner, commission and booking fee.",
   new_trip_course_title: "Announce a ride (driver)",

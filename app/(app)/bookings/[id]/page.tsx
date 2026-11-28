@@ -22,6 +22,7 @@ import {
   type MoneyCurrency,
 } from "@/lib/currency";
 import { useI18n } from "@/components/locale-provider";
+import { publicListingNotes } from "@/lib/encoded-notes";
 
 type Payment = {
   id: string;
@@ -295,9 +296,14 @@ export default function BookingDetailPage({
       <div className="space-y-4">
         <Card>
           <CardTitle>
-            {booking.request?.fromCity} → {booking.request?.toCity}
+            {booking.trip.fromCity} → {booking.trip.toCity}
           </CardTitle>
           <CardDescription>
+            {booking.request &&
+            (booking.request.fromCity !== booking.trip.fromCity ||
+              booking.request.toCity !== booking.trip.toCity)
+              ? `${t("select_request")}: ${booking.request.fromCity} → ${booking.request.toCity} · `
+              : ""}
             {formatKg(booking.request?.weightKg ?? booking.seatsCount ?? 1)} · {t("departure_date")}{" "}
             {formatDate(booking.trip.departAt)}
           </CardDescription>
@@ -315,8 +321,10 @@ export default function BookingDetailPage({
               </Badge>
             )}
           </div>
-          {booking.request?.description ? (
-          <p className="mt-4 text-sm">{booking.request.description}</p>
+          {publicListingNotes(booking.request?.description).notes ? (
+          <p className="mt-4 text-sm">
+            {publicListingNotes(booking.request?.description).notes}
+          </p>
           ) : null}
           <p className="mt-3 text-sm text-[var(--muted)]">
             {t("sender")} : {booking.sender.displayName}

@@ -12,6 +12,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { formatDate, formatKg, formatMoney } from "@/lib/utils";
 import { useI18n } from "@/components/locale-provider";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
+import { publicListingNotes } from "@/lib/encoded-notes";
 
 type MyTrip = {
   id: string;
@@ -318,9 +319,11 @@ export function TripSuggestedRequests({ tripId }: { tripId: string }) {
                   ? ` · ${formatDate(m.request.desiredDate)}`
                   : ""}
               </CardDescription>
+              {publicListingNotes(m.request.description).notes ? (
               <p className="mt-2 line-clamp-2 text-sm text-[var(--muted)]">
-                {m.request.description}
+                {publicListingNotes(m.request.description).notes}
               </p>
+              ) : null}
             </div>
             <div className="flex gap-2">
               <Link

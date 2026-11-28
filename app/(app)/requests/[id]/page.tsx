@@ -28,11 +28,10 @@ import { RoutePreview } from "@/components/route-preview";
 import {
   parseRouteFromText,
   routeLaneLabel,
-  stripRouteText,
 } from "@/lib/route-geo";
-import { stripLyftText } from "@/lib/lyft";
-import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
+import { parseQuoteFromText } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
+import { publicListingNotes } from "@/lib/encoded-notes";
 
 type TripMatch = {
   kind?: "trip";
@@ -364,7 +363,7 @@ export default function RequestDetailPage({
               </div>
             ) : null}
             <p className="mt-4 text-sm leading-relaxed">
-              {stripQuoteText(stripRouteText(stripLyftText(request.description)))}
+              {publicListingNotes(request.description).notes}
             </p>
             {isJob && request.jobCvUrl && (
               <p className="mt-3">
@@ -655,9 +654,11 @@ export default function RequestDetailPage({
                             {m.request.jobDiploma}
                           </p>
                         )}
+                        {publicListingNotes(m.request.description).notes ? (
                         <p className="mt-2 line-clamp-2 text-sm text-[var(--muted)]">
-                          {m.request.description}
+                          {publicListingNotes(m.request.description).notes}
                         </p>
+                        ) : null}
                       </div>
                     </div>
                     <div className="flex flex-col gap-2">

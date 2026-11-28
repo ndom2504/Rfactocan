@@ -174,7 +174,7 @@ export async function POST(request: Request) {
         flightNumber: body.flightNumber,
         fromAirportCode: body.fromAirportCode,
         toAirportCode: body.toAirportCode,
-        priceNegotiable: body.priceNegotiable ?? false,
+        priceNegotiable: body.priceNegotiable ?? true,
       },
     });
     notifyCorridorForListingBackground({
