@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/components/locale-provider";
+import { mapsSuggestSearchParams } from "@/lib/map-suggest";
 import { withRouteMetrics, type RoutePath, type RouteStop } from "@/lib/route-geo";
 
 type Suggestion = RouteStop & { id: string };
@@ -37,7 +38,8 @@ export function RouteMapPicker({
       return;
     }
     const handle = window.setTimeout(() => {
-      void fetch(`/api/maps/suggest?q=${encodeURIComponent(q)}`)
+      const params = mapsSuggestSearchParams({ q });
+      void fetch(`/api/maps/suggest?${params}`)
         .then((r) => r.json())
         .then((data) => setFromHits(data.suggestions ?? []))
         .catch(() => setFromHits([]));
@@ -52,13 +54,21 @@ export function RouteMapPicker({
       return;
     }
     const handle = window.setTimeout(() => {
-      void fetch(`/api/maps/suggest?q=${encodeURIComponent(q)}`)
+      const params = mapsSuggestSearchParams({
+        q,
+        proximity: from,
+        country: from?.country,
+        anchor: from
+          ? { city: from.city, country: from.country }
+          : null,
+      });
+      void fetch(`/api/maps/suggest?${params}`)
         .then((r) => r.json())
         .then((data) => setToHits(data.suggestions ?? []))
         .catch(() => setToHits([]));
     }, 280);
     return () => window.clearTimeout(handle);
-  }, [toQuery]);
+  }, [toQuery, from]);
 
   useEffect(() => {
     if (!from || !to) {

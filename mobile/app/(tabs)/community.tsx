@@ -38,6 +38,7 @@ import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import { ListingAvatars, ListingFacts } from "@/components/listing-meta";
+import { communityListingCta } from "@/lib/lyft-cta";
 
 function firstPathId(href: string, prefix: string) {
   if (!href.startsWith(prefix)) return "";
@@ -1020,7 +1021,17 @@ export default function CommunityScreen() {
                 />
                 {lyft ? (
                   <ActionCell
-                    label={t("community_reserve")}
+                    label={(() => {
+                      const cta = communityListingCta({
+                        isOwner: item.isOwner,
+                        listingKind: item.listing?.kind,
+                        feedKind: item.kind,
+                      });
+                      if (cta === "carry_parcel") return t("community_cta_carry");
+                      if (cta === "book_seat") return t("community_cta_book_seat");
+                      if (cta === "manage") return t("community_cta_manage");
+                      return t("community_see");
+                    })()}
                     onPress={() =>
                       runExclusive(`${item.id}:see`, () => openListing(item))
                     }

@@ -432,6 +432,10 @@ export default function RequestDetailPage({
         </div>
       </Card>
 
+      {isOwner && needType === "PARCEL" && (
+        <p className="text-sm text-[var(--muted)]">{t("parcel_owner_wait")}</p>
+      )}
+
       {isOwner && (
         <section className="space-y-4">
           <h2 className="font-[family-name:var(--font-display)] text-xl font-semibold">

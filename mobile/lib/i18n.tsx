@@ -363,6 +363,14 @@ const FR = {
   member_edit_profile: "Modifier mon profil",
   community_see: "Consulter",
   community_reserve: "Réserver",
+  community_cta_carry: "Transporter ce colis",
+  community_cta_book_seat: "Réserver une place",
+  community_cta_manage: "Voir l’annonce",
+  parcel_carry: "Transporter ce colis",
+  parcel_carry_hint:
+    "Vous prenez en charge l’envoi du client. Inutile d’avoir déjà publié un trajet.",
+  parcel_owner_wait:
+    "Votre envoi est publié. Un chauffeur clique Transporter ce colis. Vous n’avez pas à réserver en chauffeur.",
   community_read_more: "Lire tout le texte",
   community_read_less: "Réduire",
   community_comment_action: "Commentaires",
@@ -1295,6 +1303,14 @@ const EN: Record<keyof typeof FR, string> = {
   member_edit_profile: "Edit my profile",
   community_see: "View listing",
   community_reserve: "Book",
+  community_cta_carry: "Carry this parcel",
+  community_cta_book_seat: "Book a seat",
+  community_cta_manage: "View listing",
+  parcel_carry: "Carry this parcel",
+  parcel_carry_hint:
+    "You take the sender’s parcel. You do not need a published trip first.",
+  parcel_owner_wait:
+    "Your send listing is live. A driver taps Carry this parcel. Do not book as driver on your own listing.",
   community_read_more: "Read full text",
   community_read_less: "Show less",
   community_comment_action: "Comments",

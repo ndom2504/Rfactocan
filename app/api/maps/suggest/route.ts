@@ -1,6 +1,19 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { mapboxAccessToken } from "@/lib/mapbox-server";
+import {
+  filterNearbySuggestions,
+  isSaneLatLng,
+  type MapSuggestion,
+} from "@/lib/map-suggest";
+
+function countryParam(raw: string | null, sessionCountry: string | null) {
+  const fromQuery = (raw || "").trim().toLowerCase();
+  if (/^[a-z]{2}$/.test(fromQuery)) return fromQuery;
+  const fromSession = (sessionCountry || "").trim().toLowerCase();
+  if (/^[a-z]{2}$/.test(fromSession)) return fromSession;
+  return "ca";
+}
 
 export async function GET(request: Request) {
   const session = await getSessionUser(request);
@@ -16,6 +29,11 @@ export async function GET(request: Request) {
   if (q.length < 3) {
     return NextResponse.json({ suggestions: [] });
   }
+  const lng = Number(searchParams.get("proximityLng"));
+  const lat = Number(searchParams.get("proximityLat"));
+  const proximity = isSaneLatLng(lat, lng) ? { lat, lng } : null;
+  const country = countryParam(searchParams.get("country"), session.country);
+
   const url = new URL(
     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json`
   );
@@ -23,8 +41,11 @@ export async function GET(request: Request) {
   url.searchParams.set("autocomplete", "true");
   url.searchParams.set("limit", "6");
   url.searchParams.set("language", "fr");
-  url.searchParams.set("country", "ca,us,fr,be,ch,ht,sn,ci,cm,cd,mg,ma");
+  url.searchParams.set("country", country);
   url.searchParams.set("types", "address,poi,place,neighborhood,locality");
+  if (proximity) {
+    url.searchParams.set("proximity", `${proximity.lng},${proximity.lat}`);
+  }
   const res = await fetch(url.toString(), { cache: "no-store" });
   if (!res.ok) {
     return NextResponse.json({ suggestions: [] }, { status: 200 });
@@ -39,15 +60,15 @@ export async function GET(request: Request) {
       place_type?: string[];
     }>;
   };
-  const suggestions = (data.features ?? [])
-    .map((feature) => {
+  const mapped = (data.features ?? [])
+    .map((feature): MapSuggestion | null => {
       const center = feature.center;
       if (!center || center.length < 2) return null;
-      let country = "";
+      let countryCode = "";
       let city = feature.text;
       for (const ctx of feature.context ?? []) {
         if (ctx.id.startsWith("country") && ctx.short_code) {
-          country = ctx.short_code.replace(/^..-/, "").toUpperCase().slice(-2);
+          countryCode = ctx.short_code.replace(/^..-/, "").toUpperCase().slice(-2);
         }
         if (ctx.id.startsWith("place") && ctx.text) city = ctx.text;
       }
@@ -56,11 +77,14 @@ export async function GET(request: Request) {
         id: feature.id,
         address: feature.place_name,
         city,
-        country: country || "CA",
+        country: countryCode || country.toUpperCase(),
         lng: center[0],
         lat: center[1],
       };
     })
-    .filter(Boolean);
-  return NextResponse.json({ suggestions });
+    .filter((hit): hit is MapSuggestion => Boolean(hit));
+
+  return NextResponse.json({
+    suggestions: filterNearbySuggestions(mapped, proximity),
+  });
 }

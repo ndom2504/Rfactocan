@@ -110,6 +110,21 @@ export function TravelerApplyPanel({ requestId, fixedTripId }: Props) {
     router.push(`/bookings/${data.booking.id}`);
   }
 
+  async function carry() {
+    setLoading(true);
+    setError("");
+    const res = await fetch(`/api/requests/${requestId}/carry`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (!res.ok) {
+      setError(data.error ?? "Impossible de transporter ce colis");
+      return;
+    }
+    router.push(`/bookings/${data.booking.id}`);
+  }
+
   if (!loaded) {
     return (
       <p id="apply" className="text-sm text-[var(--muted)]">
@@ -140,12 +155,15 @@ export function TravelerApplyPanel({ requestId, fixedTripId }: Props) {
   if (!fixedTripId && trips.length === 0) {
     return (
       <Card id="apply" className="border-[var(--accent)]/30">
-        <CardTitle className="text-lg">{t("apply")}</CardTitle>
-        <CardDescription className="mt-2">{t("apply_no_trips")}</CardDescription>
+        <CardTitle className="text-lg">{t("parcel_carry")}</CardTitle>
+        <CardDescription className="mt-2">{t("parcel_carry_hint")}</CardDescription>
+        {error && (
+          <p className="mt-3 text-sm text-red-700">{error}</p>
+        )}
         <div className="mt-4">
-          <Link href="/trips/new" className={buttonVariants()}>
-            {t("new_trip_title")}
-          </Link>
+          <Button className="w-full sm:w-auto" disabled={loading} onClick={() => void carry()}>
+            {loading ? "..." : t("parcel_carry")}
+          </Button>
         </div>
       </Card>
     );
@@ -153,8 +171,8 @@ export function TravelerApplyPanel({ requestId, fixedTripId }: Props) {
 
   return (
     <Card id="apply" className="border-[var(--accent)]/30 bg-[var(--accent-soft)]/30">
-      <CardTitle className="text-lg">{t("apply")}</CardTitle>
-      <CardDescription className="mt-2">{t("apply_hint")}</CardDescription>
+      <CardTitle className="text-lg">{t("parcel_carry")}</CardTitle>
+      <CardDescription className="mt-2">{t("parcel_carry_hint")}</CardDescription>
       {error && (
         <p className="mt-3 text-sm text-red-700">
           {error}{" "}
@@ -220,13 +238,23 @@ export function TravelerApplyPanel({ requestId, fixedTripId }: Props) {
         </p>
         <Button
           className="w-full sm:w-auto"
-          disabled={
-            loading || !tripId || !goodsCertified || !customsAcknowledged
-          }
-          onClick={() => void apply()}
+          disabled={loading}
+          onClick={() => void carry()}
         >
-          {loading ? "..." : t("apply")}
+          {loading ? "..." : t("parcel_carry")}
         </Button>
+        {tripId ? (
+          <Button
+            className="w-full sm:w-auto"
+            variant="outline"
+            disabled={
+              loading || !goodsCertified || !customsAcknowledged
+            }
+            onClick={() => void apply()}
+          >
+            {loading ? "..." : t("apply")}
+          </Button>
+        ) : null}
       </div>
     </Card>
   );

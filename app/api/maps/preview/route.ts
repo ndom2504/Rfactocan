@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { mapboxAccessToken } from "@/lib/mapbox-server";
-import { encodePolyline, fitStaticPolyline } from "@/lib/mapbox-static";
+import { decodePolyline, encodePolyline, fitStaticPolyline } from "@/lib/mapbox-static";
+import { distanceKm } from "@/lib/map-suggest";
 
 async function drivingPolyline(
   token: string,
@@ -82,12 +83,30 @@ export async function GET(request: Request) {
       "simplified"
     );
   }
+  const pinKm = distanceKm(
+    { lat: fromLat, lng: fromLng },
+    { lat: toLat, lng: toLng }
+  );
+  const straight = encodePolyline([
+    [fromLng, fromLat],
+    [toLng, toLat],
+  ]);
   if (!polyline) {
-    polyline = encodePolyline([
-      [fromLng, fromLat],
-      [toLng, toLat],
-    ]);
+    polyline = straight;
     console.error("[maps/preview] repli polyline droite (Directions vide)");
+  } else {
+    const pts = decodePolyline(polyline);
+    let farthest = 0;
+    for (const [lng, lat] of pts) {
+      farthest = Math.max(
+        farthest,
+        distanceKm({ lat, lng }, { lat: fromLat, lng: fromLng }),
+        distanceKm({ lat, lng }, { lat: toLat, lng: toLng })
+      );
+    }
+    if (farthest > Math.max(80, pinKm * 8)) {
+      polyline = straight;
+    }
   }
 
   const liveLng = Number(searchParams.get("liveLng"));

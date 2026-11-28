@@ -95,6 +95,9 @@ const dict = {
     community_message: "Message",
     community_see: "Consulter",
     community_reserve: "Réserver",
+    community_cta_carry: "Transporter ce colis",
+    community_cta_book_seat: "Réserver une place",
+    community_cta_manage: "Voir l’annonce",
     community_read_more: "Lire tout le texte",
     community_read_less: "Réduire",
     community_comment_action: "Commentaires",
@@ -1573,13 +1576,18 @@ const dict = {
     propose: "Proposer",
     apply: "Postuler",
     open_booking: "Voir la réservation",
+    parcel_carry: "Transporter ce colis",
+    parcel_carry_hint:
+      "Vous prenez en charge l’envoi du client. Inutile d’avoir déjà publié un trajet : une proposition chauffeur est créée.",
+    parcel_owner_wait:
+      "Votre envoi est publié. Un chauffeur clique « Transporter ce colis ». Vous n’avez pas à réserver en chauffeur sur votre propre annonce.",
     apply_hint:
-      "Choisissez l'un de vos voyages ouverts, certifiez le colis, puis envoyez votre candidature à l'expéditeur.",
+      "Le bouton ci-dessous envoie votre candidature chauffeur. Vous pouvez aussi lier un trajet déjà publié.",
     apply_check_required:
       "Cochez les deux cases ci-dessous, puis cliquez sur Postuler.",
     apply_no_trips:
-      "Vous n'avez aucun voyage ouvert. Publiez d'abord un trajet pour pouvoir postuler.",
-    apply_section_title: "Postuler sur cette demande",
+      "Pas de trajet déjà publié : utilisez « Transporter ce colis ».",
+    apply_section_title: "Transporter ce colis",
     select_trip: "Votre voyage",
     suggested_requests: "Demandes suggérées",
     no_request_matches: "Aucune demande compatible pour le moment.",
@@ -2032,6 +2040,9 @@ const dict = {
     community_message: "Message",
     community_see: "View listing",
     community_reserve: "Book",
+    community_cta_carry: "Carry this parcel",
+    community_cta_book_seat: "Book a seat",
+    community_cta_manage: "View listing",
     community_read_more: "Read full text",
     community_read_less: "Show less",
     community_comment_action: "Comments",
@@ -3496,13 +3507,18 @@ const dict = {
     propose: "Propose",
     apply: "Apply",
     open_booking: "Open booking",
+    parcel_carry: "Carry this parcel",
+    parcel_carry_hint:
+      "You take the sender’s parcel. You do not need a published trip first — a driver proposal is created.",
+    parcel_owner_wait:
+      "Your send listing is live. A driver taps “Carry this parcel”. Do not book as driver on your own listing.",
     apply_hint:
-      "Choose one of your open trips, certify the parcel, then send your application to the sender.",
+      "The button below sends your driver application. You can also link a trip you already published.",
     apply_check_required:
       "Check both boxes below, then click Apply.",
     apply_no_trips:
-      "You have no open trips. Publish a trip first so you can apply.",
-    apply_section_title: "Apply to this request",
+      "No published trip yet: use “Carry this parcel”.",
+    apply_section_title: "Carry this parcel",
     select_trip: "Your trip",
     suggested_requests: "Suggested requests",
     no_request_matches: "No matching requests right now.",

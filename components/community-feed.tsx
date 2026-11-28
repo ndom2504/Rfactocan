@@ -34,6 +34,7 @@ import { ListingAvatars } from "@/components/listing-avatars";
 import { ListingFacts } from "@/components/listing-facts";
 import { ListingOwnerMenu } from "@/components/listing-owner-menu";
 import type { ListingCard } from "@/lib/listing-card";
+import { communityListingCta, LISTING_CTA_LABEL_FR } from "@/lib/lyft-cta";
 
 type FeedPost = {
   id: string;
@@ -724,7 +725,17 @@ export function CommunityFeed() {
                         href={post.href}
                         className="rounded-md bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:underline"
                       >
-                        {t("community_reserve")}
+                        {(() => {
+                          const cta = communityListingCta({
+                            isOwner: post.isOwner,
+                            listingKind: post.listing?.kind,
+                            feedKind: post.kind,
+                          });
+                          if (cta === "carry_parcel") return t("community_cta_carry");
+                          if (cta === "book_seat") return t("community_cta_book_seat");
+                          if (cta === "manage") return t("community_cta_manage");
+                          return LISTING_CTA_LABEL_FR.see;
+                        })()}
                       </SourceLink>
                     ) : null}
                     <button

@@ -43,7 +43,7 @@ export function RouteMapPicker({
     }
     const handle = setTimeout(() => {
       void api<{ suggestions?: Suggestion[] }>(
-        `/api/maps/suggest?q=${encodeURIComponent(q)}`
+        `/api/maps/suggest?${new URLSearchParams({ q })}`
       )
         .then((data) => setFromHits(data.suggestions ?? []))
         .catch(() => setFromHits([]));
@@ -58,14 +58,24 @@ export function RouteMapPicker({
       return;
     }
     const handle = setTimeout(() => {
-      void api<{ suggestions?: Suggestion[] }>(
-        `/api/maps/suggest?q=${encodeURIComponent(q)}`
-      )
+      const params = new URLSearchParams({ q });
+      if (from) {
+        const anchored = q.toLowerCase().includes(from.city.toLowerCase())
+          ? q
+          : `${q}, ${from.city}, ${from.country}`;
+        params.set("q", anchored);
+        params.set("proximityLng", String(from.lng));
+        params.set("proximityLat", String(from.lat));
+        if (from.country.length === 2) {
+          params.set("country", from.country.toLowerCase());
+        }
+      }
+      void api<{ suggestions?: Suggestion[] }>(`/api/maps/suggest?${params}`)
         .then((data) => setToHits(data.suggestions ?? []))
         .catch(() => setToHits([]));
     }, 280);
     return () => clearTimeout(handle);
-  }, [toQuery]);
+  }, [toQuery, from]);
 
   useEffect(() => {
     if (!from || !to) {
