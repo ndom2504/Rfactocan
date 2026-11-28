@@ -11,6 +11,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/user-avatar";
 import { LinkedText } from "@/components/linked-text";
+import { publicListingNotes } from "@/lib/encoded-notes";
+import {
+  formatFareAmount,
+  looksLikeFareOffer,
+  parseFareOffer,
+} from "@/lib/fare-offer";
 import { cn, formatDate } from "@/lib/utils";
 import { formatMoneyFromCents } from "@/lib/currency";
 import {
@@ -1109,6 +1115,12 @@ export default function DirectMessageChatPage() {
             .replace(/https?:\/\/\S*\/product-offers\/[a-zA-Z0-9_-]+/gi, "")
             .replace(/\/product-offers\/[a-zA-Z0-9_-]+/gi, "")
             .trim();
+          const fare = parseFareOffer(bodyWithoutPayLink);
+          const isFare =
+            Boolean(fare.offer) || looksLikeFareOffer(bodyWithoutPayLink);
+          const fareCaption = publicListingNotes(
+            fare.rest || bodyWithoutPayLink
+          ).notes;
           const offerId = offerIdFromDm(m);
           const offer = offerId ? offers[offerId] : undefined;
           const offerBusyHere = offer ? offerActionId === offer.id : false;
@@ -1253,27 +1265,51 @@ export default function DirectMessageChatPage() {
               ) : (
                 m.body &&
                 !isAttachmentOnlyBody(m.body) &&
-                bodyWithoutPayLink && (
-                  <p className="whitespace-pre-wrap break-words">
-                    <LinkedText
-                      text={bodyWithoutPayLink}
-                      linkClassName={
-                        mine
-                          ? "break-all font-medium text-white underline underline-offset-2"
-                          : undefined
-                      }
-                    />
-                    {m.editedAt ? (
-                      <span
-                        className={`ml-1 text-[10px] ${
-                          mine ? "text-white/70" : "text-[var(--muted)]"
-                        }`}
-                      >
-                        ({t("dm_edited")})
-                      </span>
+                (isFare ? (
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
+                      {t("fare_offer_title")}
+                    </p>
+                    {fare.offer ? (
+                      <p className="text-lg font-semibold">
+                        {formatFareAmount(
+                          fare.offer.amount,
+                          fare.offer.currency
+                        )}
+                      </p>
                     ) : null}
-                  </p>
-                )
+                    {fareCaption ? (
+                      <p className="whitespace-pre-wrap break-words text-sm opacity-90">
+                        {fareCaption}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  bodyWithoutPayLink && (
+                    <p className="whitespace-pre-wrap break-words">
+                      <LinkedText
+                        text={
+                          publicListingNotes(bodyWithoutPayLink).notes ||
+                          bodyWithoutPayLink
+                        }
+                        linkClassName={
+                          mine
+                            ? "break-all font-medium text-white underline underline-offset-2"
+                            : undefined
+                        }
+                      />
+                      {m.editedAt ? (
+                        <span
+                          className={`ml-1 text-[10px] ${
+                            mine ? "text-white/70" : "text-[var(--muted)]"
+                          }`}
+                        >
+                          ({t("dm_edited")})
+                        </span>
+                      ) : null}
+                    </p>
+                  )
+                ))
               )}
               {offerId && offer && (
                 <div

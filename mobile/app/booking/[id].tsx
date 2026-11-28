@@ -25,7 +25,12 @@ import {
   Screen,
   Title,
 } from "@/components/ui";
-import { parseFareOffer } from "@/lib/fare-offer";
+import {
+  formatFareAmount,
+  looksLikeFareOffer,
+  parseFareOffer,
+} from "@/lib/fare-offer";
+import { publicListingNotes } from "@/lib/encoded-notes";
 import { colors } from "@/lib/theme";
 
 type Message = {
@@ -710,11 +715,12 @@ export default function BookingDetailScreen() {
           renderItem={({ item }) => {
             const mine = item.senderId === user?.id;
             const parsed = parseFareOffer(item.body);
-            const fareOpen = ["PROPOSED", "AWAITING_PAYMENT"].includes(
-              chatStatus || booking.status
-            );
+            const status = chatStatus || booking.status;
+            const fareOpen =
+              !status ||
+              ["PROPOSED", "AWAITING_PAYMENT"].includes(status);
             const canAccept =
-              (meRole === "sender" || isSender) &&
+              (meRole !== "traveler" || isSender) &&
               fareOpen &&
               !mine &&
               !["CANCELLED", "REFUSED"].includes(booking.status);
@@ -724,21 +730,26 @@ export default function BookingDetailScreen() {
                   {item.sender?.displayName ??
                     (mine ? "Vous" : "Participant")}
                 </Muted>
-                {parsed.offer ? (
+                {parsed.offer || looksLikeFareOffer(item.body) ? (
                   <View style={{ marginTop: 4, gap: 6 }}>
                     <Muted>{t("fare_offer_title")}</Muted>
-                    <Text
-                      style={{
-                        color: colors.foreground,
-                        fontSize: 18,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {parsed.offer.amount} {parsed.offer.currency}
-                    </Text>
-                    {parsed.rest ? (
+                    {parsed.offer ? (
+                      <Text
+                        style={{
+                          color: colors.foreground,
+                          fontSize: 18,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {formatFareAmount(
+                          parsed.offer.amount,
+                          parsed.offer.currency
+                        )}
+                      </Text>
+                    ) : null}
+                    {publicListingNotes(parsed.rest || item.body || "") ? (
                       <Text style={{ color: colors.foreground }}>
-                        {parsed.rest}
+                        {publicListingNotes(parsed.rest || item.body || "")}
                       </Text>
                     ) : null}
                     {canAccept ? (
@@ -753,7 +764,7 @@ export default function BookingDetailScreen() {
                   </View>
                 ) : (
                   <Text style={{ color: colors.foreground, marginTop: 4 }}>
-                    {item.body}
+                    {publicListingNotes(item.body || "") || item.body}
                   </Text>
                 )}
                 {mine ? (

@@ -1,3 +1,5 @@
+import { fareOfferPreview } from "@/lib/fare-offer";
+
 export type ParsedChatReply = {
   quoteId: string | null;
   quoteName: string | null;
@@ -44,15 +46,19 @@ export function chatReplyListPreview(
   attachmentUrl?: string | null,
   empty = ""
 ) {
+  const fare = fareOfferPreview(body);
+  if (fare) return clip(fare);
   const parsed = parseChatReply(body);
   const text = parsed.body.trim();
-  if (text && !/rf?-reply/i.test(text)) return clip(text);
+  if (text && !/rf?-reply/i.test(text) && !/RFACTO_/i.test(text)) return clip(text);
   const stripped = (body || "")
     .split("\n")
     .filter((line) => !/rf?-reply/i.test(line))
     .join("\n")
     .trim();
-  if (stripped && !/rf?-reply/i.test(stripped)) return clip(stripped);
+  if (stripped && !/rf?-reply/i.test(stripped) && !/RFACTO_/i.test(stripped)) {
+    return clip(stripped);
+  }
   if (attachmentUrl) return "📎";
   if (parsed.quoteExcerpt?.trim()) return clip(parsed.quoteExcerpt.trim());
   return empty;

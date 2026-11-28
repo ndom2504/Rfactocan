@@ -7,7 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/components/locale-provider";
-import { parseFareOffer } from "@/lib/fare-offer";
+import {
+  formatFareAmount,
+  looksLikeFareOffer,
+  parseFareOffer,
+} from "@/lib/fare-offer";
+import { publicListingNotes } from "@/lib/encoded-notes";
 import { cn } from "@/lib/utils";
 
 export type ChatMessage = {
@@ -198,7 +203,9 @@ export function BookingChat({
     return data.url as string;
   }
 
-  const fareOpen = ["PROPOSED", "AWAITING_PAYMENT"].includes(bookingStatus);
+  const fareOpen =
+    !bookingStatus ||
+    ["PROPOSED", "AWAITING_PAYMENT"].includes(bookingStatus);
 
   async function sendFareOffer(e: React.FormEvent) {
     e.preventDefault();
@@ -409,23 +416,31 @@ export function BookingChat({
                   )}
                   {m.body && !isAttachmentOnlyBody(m.body) && (() => {
                     const parsed = parseFareOffer(m.body);
-                    if (parsed.offer) {
+                    const isFare = Boolean(parsed.offer) || looksLikeFareOffer(m.body);
+                    if (isFare) {
                       const canAccept =
-                        meRole === "sender" &&
+                        meRole !== "traveler" &&
                         fareOpen &&
                         !mine &&
                         !closed;
+                      const caption =
+                        publicListingNotes(parsed.rest || m.body).notes;
                       return (
                         <div className="space-y-2">
                           <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
                             {t("fare_offer_title")}
                           </p>
-                          <p className="text-lg font-semibold">
-                            {parsed.offer.amount} {parsed.offer.currency}
-                          </p>
-                          {parsed.rest ? (
+                          {parsed.offer ? (
+                            <p className="text-lg font-semibold">
+                              {formatFareAmount(
+                                parsed.offer.amount,
+                                parsed.offer.currency
+                              )}
+                            </p>
+                          ) : null}
+                          {caption ? (
                             <p className="whitespace-pre-wrap break-words text-sm opacity-90">
-                              {parsed.rest}
+                              {caption}
                             </p>
                           ) : null}
                           {canAccept ? (
@@ -446,8 +461,9 @@ export function BookingChat({
                         </div>
                       );
                     }
+                    const human = publicListingNotes(m.body).notes || m.body;
                     return (
-                      <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                      <p className="whitespace-pre-wrap break-words">{human}</p>
                     );
                   })()}
                 </div>

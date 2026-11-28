@@ -69,6 +69,12 @@ import {
   encodeChatReply,
   parseChatReply,
 } from "@/lib/chat-reply";
+import {
+  formatFareAmount,
+  looksLikeFareOffer,
+  parseFareOffer,
+} from "@/lib/fare-offer";
+import { publicListingNotes } from "@/lib/encoded-notes";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import {
@@ -1091,7 +1097,10 @@ export default function DirectChatScreen() {
             let displayBody = item.body;
             if (paymentId) displayBody = stripServicePaymentLinks(displayBody || "");
             if (offerId) displayBody = stripProductOfferLinks(displayBody || "");
-            const showBody = !isAttachmentOnlyBody(displayBody) && !voice;
+            const showBody =
+              !isAttachmentOnlyBody(displayBody) &&
+              !voice &&
+              !looksLikeFareOffer(displayBody);
             const fileName = url ? fileNameFromUri(url, t("attachment_label")) : "";
             const labelColor = mine ? "#fff" : colors.foreground;
             const mutedOnBubble = mine ? "rgba(255,255,255,0.85)" : colors.muted;
@@ -1113,6 +1122,9 @@ export default function DirectChatScreen() {
               ? formatChatDayLabel(item.createdAt)
               : "";
             const quoted = parseChatReply(displayBody);
+            const fare = parseFareOffer(quoted.body);
+            const isFare =
+              Boolean(fare.offer) || looksLikeFareOffer(quoted.body);
             const isLast = index === messages.length - 1;
             return (
               <View style={{ width: "100%", marginBottom: isLast ? 12 : 0 }}>
@@ -1258,9 +1270,40 @@ export default function DirectChatScreen() {
                     </Pressable>
                   </View>
                 ) : null}
-                {showBody && quoted.body ? (
+                {isFare ? (
+                  <View style={{ marginTop: url && !voice ? 4 : 0, gap: 4 }}>
+                    <Text
+                      style={{
+                        color: mutedOnBubble,
+                        fontSize: 11,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {t("fare_offer_title")}
+                    </Text>
+                    {fare.offer ? (
+                      <Text
+                        style={{
+                          color: labelColor,
+                          fontSize: 18,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {formatFareAmount(
+                          fare.offer.amount,
+                          fare.offer.currency
+                        )}
+                      </Text>
+                    ) : null}
+                    {publicListingNotes(fare.rest || quoted.body) ? (
+                      <Text style={{ color: labelColor }}>
+                        {publicListingNotes(fare.rest || quoted.body)}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : showBody && quoted.body ? (
                   <Text style={{ color: labelColor, marginTop: url && !voice ? 4 : 0 }}>
-                    {quoted.body}
+                    {publicListingNotes(quoted.body) || quoted.body}
                     {item.editedAt ? (
                       <Text style={{ color: mutedOnBubble, fontSize: 11 }}>
                         {" "}
