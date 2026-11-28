@@ -423,8 +423,9 @@ model Trip {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   bookings Booking[]
+  tracking TripTracking?
 
   @@index([fromCountry, toCountry, departAt])
   @@index([toCountry, toCity, departAt])
@@ -728,6 +729,76 @@ model ShopOrder {
   @@index([productId])
   @@index([status])
   @@index([deliveryMode])
+}
+
+enum TripTrackingStatus {
+  IDLE
+  AWAITING_DEPARTURE
+  EN_ROUTE
+  DELAYED
+  ARRIVING
+  COMPLETED
+  STALE
+}
+
+/// Live GPS session for one Course/Colis trip (shared by all confirmed bookings).
+model TripTracking {
+  id                String             @id @default(cuid())
+  tripId            String             @unique
+  status            TripTrackingStatus @default(AWAITING_DEPARTURE)
+  startedAt         DateTime?
+  endedAt           DateTime?
+  plannedDepartAt   DateTime
+  plannedArriveAt   DateTime?
+  etaAt             DateTime?
+  remainingKm       Float?
+  remainingMin      Int?
+  lastLat           Float?
+  lastLng           Float?
+  lastAccuracyM     Float?
+  lastHeading       Float?
+  lastSpeedMps      Float?
+  lastFixAt         DateTime?
+  routeGeometryJson String             @default("[]")
+  delayMin          Int                @default(0)
+  offRouteM         Float?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  trip   Trip                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  pings  TripTrackingPing[]
+  events TripTrackingEvent[]
+
+  @@index([status, lastFixAt])
+}
+
+model TripTrackingPing {
+  id         String   @id @default(cuid())
+  trackingId String
+  latitude   Float
+  longitude  Float
+  accuracyM  Float?
+  heading    Float?
+  speedMps   Float?
+  recordedAt DateTime @default(now())
+
+  tracking TripTracking @relation(fields: [trackingId], references: [id], onDelete: Cascade)
+
+  @@index([trackingId, recordedAt])
+}
+
+model TripTrackingEvent {
+  id         String   @id @default(cuid())
+  trackingId String
+  type       String
+  label      String
+  eventKey   String   @unique
+  metaJson   String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  tracking TripTracking @relation(fields: [trackingId], references: [id], onDelete: Cascade)
+
+  @@index([trackingId, createdAt])
 }
 
 model Booking {

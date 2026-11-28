@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -65,6 +65,7 @@ type BookingPayload = {
       description?: string;
     } | null;
     trip: {
+      id?: string;
       userId: string;
       departAt: string;
       user: { id: string; displayName: string };
@@ -110,6 +111,7 @@ function remainingLabel(expiresAt: string | null | undefined) {
 
 export default function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { user } = useAuth();
   const { t } = useI18n();
   const keyboardLift = useKeyboardLift();
@@ -502,6 +504,16 @@ export default function BookingDetailScreen() {
                     <Muted key={event.id}>{event.label}</Muted>
                   ))}
                 </Card>
+              ) : null}
+
+              {lifecycle && booking.trip.id ? (
+                <Button
+                  label="Suivi GPS en direct"
+                  variant="outline"
+                  onPress={() =>
+                    router.push(`/trip/${booking.trip.id}/live`)
+                  }
+                />
               ) : null}
 
               {canDecide ? (

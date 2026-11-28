@@ -676,6 +676,13 @@ export default function BookingDetailPage({
               )}
             />
           )}
+        {["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(booking.status) ? (
+          <Link href={`/trips/${booking.trip.id}/live`}>
+            <Button variant="outline" className="mb-3">
+              Suivi GPS en direct
+            </Button>
+          </Link>
+        ) : null}
         <BookingTracker bookingId={id} />
       </div>
 

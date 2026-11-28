@@ -75,7 +75,8 @@ export function staticPathOverlay(
   fromLat: number,
   toLng: number,
   toLat: number,
-  polyline: string
+  polyline: string,
+  live?: { lng: number; lat: number } | null
 ) {
   const line = polyline.trim();
   if (!line) {
@@ -84,7 +85,11 @@ export function staticPathOverlay(
   const path = `path-6+2563EB-1.0(${encodeURIComponent(line)})`;
   const start = `pin-s-a+28541d(${fromLng},${fromLat})`;
   const end = `pin-s-b+d8b24c(${toLng},${toLat})`;
-  return `${path},${start},${end}`;
+  const vehicle =
+    live && Number.isFinite(live.lng) && Number.isFinite(live.lat)
+      ? `pin-s-car+e11d48(${live.lng},${live.lat})`
+      : "";
+  return [path, start, end, vehicle].filter(Boolean).join(",");
 }
 
 export function mapboxStaticImageUrl(token: string, overlay: string) {
@@ -100,7 +105,8 @@ export function fitStaticPolyline(
   fromLat: number,
   toLng: number,
   toLat: number,
-  token: string
+  token: string,
+  live?: { lng: number; lat: number } | null
 ) {
   const candidates = [polyline];
   const decoded = decodePolyline(polyline);
@@ -118,7 +124,14 @@ export function fitStaticPolyline(
   );
   for (const line of candidates) {
     if (!line) continue;
-    const overlay = staticPathOverlay(fromLng, fromLat, toLng, toLat, line);
+    const overlay = staticPathOverlay(
+      fromLng,
+      fromLat,
+      toLng,
+      toLat,
+      line,
+      live
+    );
     const url = mapboxStaticImageUrl(token, overlay);
     if (url.length <= STATIC_URL_MAX) {
       return { overlay, url, polyline: line };

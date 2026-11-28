@@ -167,11 +167,17 @@ export default function TripDetailScreen() {
         </Card>
         <ErrorText>{error}</ErrorText>
         {user?.id === trip.userId ? (
-          <Button
-            label={t("edit")}
-            variant="outline"
-            onPress={() => router.push(`/trip/${id}/edit`)}
-          />
+          <>
+            <Button
+              label="Suivi GPS"
+              onPress={() => router.push(`/trip/${id}/live`)}
+            />
+            <Button
+              label={t("edit")}
+              variant="outline"
+              onPress={() => router.push(`/trip/${id}/edit`)}
+            />
+          </>
         ) : trip.lyftKind === "course" ? (
           <Card>
             <Text style={{ fontWeight: "700", color: colors.foreground }}>

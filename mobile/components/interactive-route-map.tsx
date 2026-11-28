@@ -18,6 +18,7 @@ type Props = {
   from: RouteStop;
   to: RouteStop;
   coordinates?: [number, number][];
+  live?: { lng: number; lat: number } | null;
 };
 
 function boundsOf(
@@ -84,7 +85,15 @@ function Pin({ color, label }: { color: string; label: string }) {
   );
 }
 
-function StaticRoutePreview({ from, to }: { from: RouteStop; to: RouteStop }) {
+function StaticRoutePreview({
+  from,
+  to,
+  live,
+}: {
+  from: RouteStop;
+  to: RouteStop;
+  live?: { lng: number; lat: number } | null;
+}) {
   const { t } = useI18n();
   const colors = useOptionalTheme()?.colors ?? lightColors;
   const [headers, setHeaders] = useState<Record<string, string>>({});
@@ -98,7 +107,17 @@ function StaticRoutePreview({ from, to }: { from: RouteStop; to: RouteStop }) {
       });
     });
   }, []);
-  const uri = `${getApiUrl()}/api/maps/preview?fromLng=${from.lng}&fromLat=${from.lat}&toLng=${to.lng}&toLat=${to.lat}`;
+  const q = new URLSearchParams({
+    fromLng: String(from.lng),
+    fromLat: String(from.lat),
+    toLng: String(to.lng),
+    toLat: String(to.lat),
+  });
+  if (live) {
+    q.set("liveLng", String(live.lng));
+    q.set("liveLat", String(live.lat));
+  }
+  const uri = `${getApiUrl()}/api/maps/preview?${q.toString()}`;
   return (
     <View style={{ height: 280, width: "100%", backgroundColor: colors.surface2 }}>
       <Image
@@ -113,12 +132,14 @@ function StaticRoutePreview({ from, to }: { from: RouteStop; to: RouteStop }) {
 
 export function InteractiveRouteMap(props: Props) {
   if (isExpoGo()) {
-    return <StaticRoutePreview from={props.from} to={props.to} />;
+    return (
+      <StaticRoutePreview from={props.from} to={props.to} live={props.live} />
+    );
   }
   return <NativeInteractiveRouteMap {...props} />;
 }
 
-function NativeInteractiveRouteMap({ from, to, coordinates }: Props) {
+function NativeInteractiveRouteMap({ from, to, coordinates, live }: Props) {
   const { t } = useI18n();
   const colors = useOptionalTheme()?.colors ?? lightColors;
   const camera = useRef<ComponentRef<typeof Camera>>(null);
@@ -240,6 +261,11 @@ function NativeInteractiveRouteMap({ from, to, coordinates }: Props) {
         <MarkerView coordinate={[to.lng, to.lat]} allowOverlap>
           <Pin color="#C2410C" label="B" />
         </MarkerView>
+        {live ? (
+          <MarkerView coordinate={[live.lng, live.lat]} allowOverlap>
+            <Pin color="#E11D48" label="•" />
+          </MarkerView>
+        ) : null}
       </MapView>
       <Pressable
         onPress={recenter}

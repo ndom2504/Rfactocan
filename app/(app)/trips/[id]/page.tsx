@@ -165,6 +165,9 @@ export default async function TripDetailPage({ params }: Props) {
           <div className="flex flex-col items-end gap-2">
             {isTripOwner ? (
               <>
+                <Link href={`/trips/${trip.id}/live`}>
+                  <Button variant="outline">Suivi GPS</Button>
+                </Link>
                 <Link href="#matches">
                   <Button>{t(locale, "match")}</Button>
                 </Link>

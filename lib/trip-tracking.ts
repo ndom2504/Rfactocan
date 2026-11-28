@@ -1,0 +1,63 @@
+import type { BookingStatus } from "@prisma/client";
+
+export const TRACKING_LIVE_STATUSES = [
+  "ACCEPTED",
+  "HANDED_OVER",
+  "IN_TRANSIT",
+] as const satisfies BookingStatus[];
+
+export const TRACKING_VIEW_STATUSES = [
+  ...TRACKING_LIVE_STATUSES,
+  "DELIVERED",
+] as const satisfies BookingStatus[];
+
+export function tripTrackingEventKey(
+  tripId: string,
+  type: string,
+  bucket?: string
+) {
+  return bucket
+    ? `trip:${tripId}:track:${type}:${bucket}`
+    : `trip:${tripId}:track:${type}`;
+}
+
+export function trackingHref(tripId: string) {
+  return `/trips/${tripId}/live`;
+}
+
+export function canDriverStartTracking(input: {
+  isOwner: boolean;
+  alreadyEnded: boolean;
+  bookings: { requestId: string | null; status: string }[];
+}) {
+  if (!input.isOwner || input.alreadyEnded) return false;
+  const live = input.bookings.filter((row) =>
+    (TRACKING_LIVE_STATUSES as readonly string[]).includes(row.status)
+  );
+  if (!live.length) return false;
+  const parcelOnly = live.every((row) => row.requestId);
+  if (parcelOnly) {
+    return live.some((row) =>
+      ["HANDED_OVER", "IN_TRANSIT"].includes(row.status)
+    );
+  }
+  return true;
+}
+
+export function canViewTripTracking(input: {
+  userId: string;
+  isAdmin: boolean;
+  tripUserId: string;
+  bookings: { senderId: string; status: string }[];
+}) {
+  if (input.isAdmin || input.userId === input.tripUserId) return true;
+  return input.bookings.some(
+    (row) =>
+      row.senderId === input.userId &&
+      (TRACKING_VIEW_STATUSES as readonly string[]).includes(row.status)
+  );
+}
+
+export function etaDelayBucket(delayMin: number) {
+  return String(Math.floor(delayMin / 15) * 15);
+}

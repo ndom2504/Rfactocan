@@ -26,7 +26,7 @@
         "NSPhotoLibraryUsageDescription": "Rfacto joint des photos aux messages et aux annonces.",
         "NSCameraUsageDescription": "Rfacto joint des photos aux messages et aux annonces.",
         "NSMicrophoneUsageDescription": "Rfacto enregistre des notes vocales et passe des appels dans Messages.",
-        "NSLocationWhenInUseUsageDescription": "Rfacto utilise votre position pour vous alerter des colis et services proches.",
+        "NSLocationWhenInUseUsageDescription": "Rfacto utilise votre position pour le suivi GPS d’un trajet en cours et les alertes de proximité.",
         "UIBackgroundModes": ["remote-notification"]
       },
       "config": {
@@ -126,7 +126,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Rfacto utilise votre position pour vous alerter des colis et services proches."
+          "locationWhenInUsePermission": "Rfacto utilise votre position pour le suivi GPS d’un trajet en cours et les alertes de proximité."
         }
       ],
       "./plugins/with-ios-background-modes.js"

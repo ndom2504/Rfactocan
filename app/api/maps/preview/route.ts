@@ -90,13 +90,21 @@ export async function GET(request: Request) {
     console.error("[maps/preview] repli polyline droite (Directions vide)");
   }
 
+  const liveLng = Number(searchParams.get("liveLng"));
+  const liveLat = Number(searchParams.get("liveLat"));
+  const live =
+    Number.isFinite(liveLng) && Number.isFinite(liveLat)
+      ? { lng: liveLng, lat: liveLat }
+      : null;
+
   const fitted = fitStaticPolyline(
     polyline,
     fromLng,
     fromLat,
     toLng,
     toLat,
-    token
+    token,
+    live
   );
   if (!fitted) {
     console.error("[maps/preview] overlay trop long même après simplification");
@@ -116,7 +124,7 @@ export async function GET(request: Request) {
   return new NextResponse(buf, {
     headers: {
       "Content-Type": attempt.headers.get("content-type") || "image/png",
-      "Cache-Control": "private, max-age=120",
+      "Cache-Control": live ? "private, max-age=15" : "private, max-age=120",
     },
   });
 }
