@@ -1,15 +1,11 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { mapboxAccessToken } from "@/lib/mapbox-server";
+import { fetchDrivingRoute } from "@/lib/mapbox-driving";
 
 export async function GET(request: Request) {
   const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  }
-  const token = mapboxAccessToken();
-  if (!token) {
-    return NextResponse.json({ error: "Carte indisponible" }, { status: 503 });
   }
   const { searchParams } = new URL(request.url);
   const fromLng = Number(searchParams.get("fromLng"));
@@ -21,32 +17,12 @@ export async function GET(request: Request) {
   ) {
     return NextResponse.json({ error: "Itinéraire incomplet" }, { status: 400 });
   }
-  const url = new URL(
-    `https://api.mapbox.com/directions/v5/mapbox/driving/${fromLng},${fromLat};${toLng},${toLat}`
+  const route = await fetchDrivingRoute(
+    { lng: fromLng, lat: fromLat },
+    { lng: toLng, lat: toLat }
   );
-  url.searchParams.set("access_token", token);
-  url.searchParams.set("geometries", "geojson");
-  url.searchParams.set("overview", "full");
-  url.searchParams.set("annotations", "duration,congestion");
-  url.searchParams.set("language", "fr");
-  const res = await fetch(url.toString(), { cache: "no-store" });
-  if (!res.ok) {
-    return NextResponse.json({ error: "Itinéraire indisponible" }, { status: 502 });
-  }
-  const data = (await res.json()) as {
-    routes?: Array<{
-      distance: number;
-      duration: number;
-      geometry?: { coordinates?: [number, number][] };
-    }>;
-  };
-  const route = data.routes?.[0];
   if (!route) {
     return NextResponse.json({ error: "Aucun itinéraire" }, { status: 404 });
   }
-  return NextResponse.json({
-    distanceKm: Math.round((route.distance / 1000) * 10) / 10,
-    durationMin: Math.max(1, Math.round(route.duration / 60)),
-    coordinates: route.geometry?.coordinates ?? [],
-  });
+  return NextResponse.json(route);
 }

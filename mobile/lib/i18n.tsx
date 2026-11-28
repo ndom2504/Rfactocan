@@ -730,6 +730,20 @@ const FR = {
   booking_handover: "Colis remis",
   booking_in_transit: "En transit",
   booking_delivered: "Livré",
+  booking_next_pickup_title: "Récupération du colis",
+  booking_next_pickup_hint:
+    "Quand l’expéditeur vous remet le colis, confirmez la remise. Un code QR est optionnel.",
+  booking_next_pickup_hint_sender:
+    "Remettez le colis au chauffeur, puis confirmez. Vous pouvez aussi générer un code QR à lui montrer.",
+  booking_next_pickup_cta: "J’ai récupéré le colis",
+  booking_next_transit_title: "En route",
+  booking_next_transit_hint:
+    "Colis en main. Marquez le départ vers le destinataire.",
+  booking_next_transit_cta: "Démarrer la livraison",
+  booking_next_deliver_title: "Livraison",
+  booking_next_deliver_hint:
+    "Remettez le colis au destinataire, puis confirmez. Les fonds du séquestre sont alors libérés.",
+  booking_next_deliver_cta: "Confirmer la livraison",
   booking_generate_qr: "Générer le QR de remise",
   booking_handover_code: "Code de remise",
   booking_confirm_code: "Confirmer le code",
@@ -1673,6 +1687,20 @@ const EN: Record<keyof typeof FR, string> = {
   booking_handover: "Handed over",
   booking_in_transit: "In transit",
   booking_delivered: "Delivered",
+  booking_next_pickup_title: "Parcel pickup",
+  booking_next_pickup_hint:
+    "When the sender hands you the parcel, confirm pickup. A QR code is optional.",
+  booking_next_pickup_hint_sender:
+    "Hand the parcel to the driver, then confirm. You can also generate a QR code to show them.",
+  booking_next_pickup_cta: "I have the parcel",
+  booking_next_transit_title: "On the way",
+  booking_next_transit_hint:
+    "Parcel in hand. Mark that you are leaving for the recipient.",
+  booking_next_transit_cta: "Start delivery",
+  booking_next_deliver_title: "Delivery",
+  booking_next_deliver_hint:
+    "Hand the parcel to the recipient, then confirm. Escrow funds are then released.",
+  booking_next_deliver_cta: "Confirm delivery",
   booking_generate_qr: "Generate handover QR",
   booking_handover_code: "Handover code",
   booking_confirm_code: "Confirm code",

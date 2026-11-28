@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookingChat } from "@/components/booking-chat";
 import { BookingTracker } from "@/components/booking-tracker";
+import { DriverNavigatePanel } from "@/components/driver-navigate-panel";
 import { HandoverQrPanel } from "@/components/handover-qr";
 import { DisputePanel } from "@/components/dispute-panel";
 import { formatDate, formatKg } from "@/lib/utils";
@@ -589,40 +590,55 @@ export default function BookingDetailPage({
             <p className="mt-4 text-sm text-red-700">{cancelledReasonMessage}</p>
           )}
 
-          {booking.status === "ACCEPTED" && (isSender || isTraveler) && (
-            <HandoverQrPanel bookingId={id} onConfirmed={() => void load()} />
-          )}
-
           {["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(booking.status) &&
             (isSender || isTraveler) && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {booking.status === "ACCEPTED" && (
+              <div className="mt-4 space-y-3 rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)]/25 p-4">
+                {isTraveler ? (
+                  <DriverNavigatePanel
+                    key={booking.status}
+                    bookingId={id}
+                    enabled
+                    loading={loading}
+                    onConfirm={(status) => patchStatus(status)}
+                  />
+                ) : null}
+                {booking.status === "ACCEPTED" ? (
+                  <>
+                    {!isTraveler ? (
+                      <>
+                        <p className="text-sm font-medium">{t("next_pickup_title")}</p>
+                        <p className="text-xs text-[var(--muted)]">
+                          {t("next_pickup_hint_sender")}
+                        </p>
+                      </>
+                    ) : null}
+                    <HandoverQrPanel
+                      bookingId={id}
+                      onConfirmed={() => void load()}
+                    />
+                    {!isTraveler ? (
+                      <Button
+                        className="w-full"
+                        disabled={loading}
+                        onClick={() => patchStatus("HANDED_OVER")}
+                      >
+                        {t("handover_manual")}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+                {!isTraveler && booking.status === "IN_TRANSIT" ? (
                   <Button
-                    variant="outline"
-                    disabled={loading}
-                    onClick={() => patchStatus("HANDED_OVER")}
-                  >
-                    {t("handover_manual")}
-                  </Button>
-                )}
-                {booking.status === "HANDED_OVER" && (
-                  <Button
-                    disabled={loading}
-                    onClick={() => patchStatus("IN_TRANSIT")}
-                  >
-                    {t("in_transit")}
-                  </Button>
-                )}
-                {booking.status === "IN_TRANSIT" && (
-                  <Button
+                    className="w-full"
                     disabled={loading}
                     onClick={() => patchStatus("DELIVERED")}
                   >
                     {t("mark_delivered")}
                   </Button>
-                )}
+                ) : null}
                 <Button
                   variant="outline"
+                  className="w-full"
                   disabled={loading}
                   onClick={() => patchStatus("CANCELLED")}
                 >

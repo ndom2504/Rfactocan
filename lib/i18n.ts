@@ -1734,7 +1734,18 @@ const dict = {
       "Connectez-vous avec le compte voyageur de cette réservation pour confirmer.",
     handover_login_required:
       "Connectez-vous pour confirmer la remise du colis.",
-    handover_manual: "Confirmer sans QR",
+    handover_manual: "J’ai récupéré le colis",
+    next_pickup_title: "Récupération du colis",
+    next_pickup_hint:
+      "Quand l’expéditeur vous remet le colis, confirmez la remise. Un code QR est optionnel.",
+    next_pickup_hint_sender:
+      "Remettez le colis au chauffeur, puis confirmez la remise. Vous pouvez aussi générer un code QR à lui montrer.",
+    next_transit_title: "En route",
+    next_transit_hint:
+      "Colis en main. Marquez le départ vers le destinataire.",
+    next_deliver_title: "Livraison",
+    next_deliver_hint:
+      "Remettez le colis au destinataire, puis confirmez. Les fonds du séquestre sont alors libérés.",
     handover_qr_alt: "QR code de remise",
     dispute_title: "Assistance litige",
     dispute_hint:
@@ -1760,8 +1771,8 @@ const dict = {
     dispute_status_in_review: "En examen",
     dispute_status_resolved: "Résolu",
     dispute_status_closed: "Fermé",
-    in_transit: "En transit",
-    mark_delivered: "Marquer livré (libère le paiement)",
+    in_transit: "Démarrer la livraison",
+    mark_delivered: "Confirmer la livraison",
     leave_review: "Noter l'autre partie",
     rating: "Note",
     comment: "Commentaire",
@@ -3663,7 +3674,18 @@ const dict = {
     handover_wrong_role:
       "Sign in with the traveler account for this booking to confirm.",
     handover_login_required: "Sign in to confirm the parcel handover.",
-    handover_manual: "Confirm without QR",
+    handover_manual: "I have the parcel",
+    next_pickup_title: "Parcel pickup",
+    next_pickup_hint:
+      "When the sender hands you the parcel, confirm pickup. A QR code is optional.",
+    next_pickup_hint_sender:
+      "Hand the parcel to the driver, then confirm handover. You can also generate a QR code to show them.",
+    next_transit_title: "On the way",
+    next_transit_hint:
+      "Parcel in hand. Mark that you are leaving for the recipient.",
+    next_deliver_title: "Delivery",
+    next_deliver_hint:
+      "Hand the parcel to the recipient, then confirm. Escrow funds are then released.",
     handover_qr_alt: "Handover QR code",
     dispute_title: "Dispute assistance",
     dispute_hint:
@@ -3689,8 +3711,8 @@ const dict = {
     dispute_status_in_review: "In review",
     dispute_status_resolved: "Resolved",
     dispute_status_closed: "Closed",
-    in_transit: "In transit",
-    mark_delivered: "Mark delivered (release payment)",
+    in_transit: "Start delivery",
+    mark_delivered: "Confirm delivery",
     leave_review: "Rate the other party",
     rating: "Rating",
     comment: "Comment",

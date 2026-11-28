@@ -31,6 +31,7 @@ import {
   parseFareOffer,
 } from "@/lib/fare-offer";
 import { publicListingNotes } from "@/lib/encoded-notes";
+import { DriverNavigatePanel } from "@/components/driver-navigate-panel";
 import { colors } from "@/lib/theme";
 
 type Message = {
@@ -474,6 +475,45 @@ export default function BookingDetailScreen() {
                 <Badge>
                   {bookingStatusLabel(locale, booking.status)}
                 </Badge>
+                {lifecycle && isTraveler ? (
+                  <DriverNavigatePanel
+                    key={booking.status}
+                    bookingId={booking.id}
+                    enabled
+                    busy={busy}
+                    onConfirm={(status) => patchStatus(status)}
+                  />
+                ) : null}
+                {lifecycle && isSender && !isTraveler ? (
+                  <View style={{ marginTop: 12 }}>
+                    {booking.status === "ACCEPTED" ? (
+                      <>
+                        <Text
+                          style={{
+                            fontWeight: "700",
+                            color: colors.foreground,
+                            marginBottom: 6,
+                          }}
+                        >
+                          {t("booking_next_pickup_title")}
+                        </Text>
+                        <Muted>{t("booking_next_pickup_hint_sender")}</Muted>
+                        <Button
+                          label={t("booking_next_pickup_cta")}
+                          onPress={() => patchStatus("HANDED_OVER")}
+                          loading={busy}
+                        />
+                      </>
+                    ) : null}
+                    {booking.status === "IN_TRANSIT" ? (
+                      <Button
+                        label={t("booking_next_deliver_cta")}
+                        onPress={() => patchStatus("DELIVERED")}
+                        loading={busy}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
                 {amountLabel ? (
                   <Text
                     style={{
@@ -630,33 +670,6 @@ export default function BookingDetailScreen() {
                     </>
                   ) : null}
                 </Card>
-              ) : null}
-
-              {lifecycle ? (
-                <View style={{ marginBottom: 12 }}>
-                  {booking.status === "ACCEPTED" ? (
-                    <Button
-                      label={t("booking_handover")}
-                      variant="outline"
-                      onPress={() => patchStatus("HANDED_OVER")}
-                      disabled={busy}
-                    />
-                  ) : null}
-                  {booking.status === "HANDED_OVER" ? (
-                    <Button
-                      label={t("booking_in_transit")}
-                      onPress={() => patchStatus("IN_TRANSIT")}
-                      loading={busy}
-                    />
-                  ) : null}
-                  {booking.status === "IN_TRANSIT" ? (
-                    <Button
-                      label={t("booking_delivered")}
-                      onPress={() => patchStatus("DELIVERED")}
-                      loading={busy}
-                    />
-                  ) : null}
-                </View>
               ) : null}
 
               {booking.status === "DELIVERED" && !alreadyReviewed ? (
