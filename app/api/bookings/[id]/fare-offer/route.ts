@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { travelerCanReceivePayments } from "@/lib/connect";
 import { bookingLane } from "@/lib/booking-lane";
 import { encodeFareOffer } from "@/lib/fare-offer";
+import { fareSnapshotFromJson } from "@/lib/booking-lane";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
 import { notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +17,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request, { params }: Params) {
-  const session = await getSessionUser();
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
@@ -33,9 +34,11 @@ export async function POST(request: Request, { params }: Params) {
   if (!booking) {
     return NextResponse.json({ error: "Réservation introuvable" }, { status: 404 });
   }
-  if (booking.trip.userId !== session.id) {
+  const isTraveler = booking.trip.userId === session.id;
+  const isSender = booking.senderId === session.id;
+  if (!isTraveler && !isSender) {
     return NextResponse.json(
-      { error: "Seul le chauffeur peut envoyer une proposition de tarif." },
+      { error: "Seules les deux parties peuvent proposer un tarif." },
       { status: 403 }
     );
   }
@@ -46,7 +49,7 @@ export async function POST(request: Request, { params }: Params) {
     );
   }
 
-  if (isStripeConfigured()) {
+  if (isStripeConfigured() && isTraveler) {
     const traveler = booking.trip.user;
     if (!userSatisfiesKyc(traveler)) {
       return NextResponse.json(
@@ -89,6 +92,7 @@ export async function POST(request: Request, { params }: Params) {
   const currency = (booking.trip.currency || "CAD").toUpperCase();
   const caption = `Proposition de tarif : ${body.amount} ${currency}`;
 
+  const prevSnap = fareSnapshotFromJson(booking.fareSnapshotJson) ?? {};
   const [message] = await prisma.$transaction([
     prisma.message.create({
       data: {
@@ -112,12 +116,22 @@ export async function POST(request: Request, { params }: Params) {
     }),
     prisma.booking.update({
       where: { id },
-      data: { offeredPricePerKg: perUnit, updatedAt: new Date() },
+      data: {
+        offeredPricePerKg: perUnit,
+        fareSnapshotJson: JSON.stringify({
+          ...prevSnap,
+          clientPays: body.amount,
+          listedUnitPrice: perUnit,
+          units,
+          currency,
+        }),
+        updatedAt: new Date(),
+      },
     }),
   ]);
 
   notifyUserBackground({
-    userId: booking.senderId,
+    userId: isTraveler ? booking.senderId : booking.trip.userId,
     type: "price_offer",
     title: "Proposition de tarif",
     body: `${session.displayName} propose ${body.amount} ${currency}`,

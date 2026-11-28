@@ -3,10 +3,10 @@ import type { BookingStatus, Prisma } from "@prisma/client";
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
   PROPOSED: "Mise en relation",
-  AWAITING_PAYMENT: "Paiement demandé",
-  ACCEPTED: "Paiement confirmé",
-  HANDED_OVER: "Colis remis au voyageur",
-  IN_TRANSIT: "En transit",
+  AWAITING_PAYMENT: "En attente de paiement",
+  ACCEPTED: "Payé — prêt pour la remise",
+  HANDED_OVER: "Colis remis au chauffeur",
+  IN_TRANSIT: "En cours de livraison",
   DELIVERED: "Livré",
   CANCELLED: "Annulé",
   REFUSED: "Refusé",

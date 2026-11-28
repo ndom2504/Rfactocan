@@ -1928,11 +1928,11 @@ const dict = {
     in_back_hub: "Accueil In",
 
     // Status labels
-    status_proposed: "Proposée",
+    status_proposed: "Mise en relation",
     status_awaiting_payment: "En attente de paiement",
-    status_accepted: "Acceptée (payée)",
-    status_handed_over: "Remis au voyageur",
-    status_in_transit: "En transit",
+    status_accepted: "Payé — prêt pour la remise",
+    status_handed_over: "Colis remis au chauffeur",
+    status_in_transit: "En cours de livraison",
     status_delivered: "Livré",
     status_cancelled: "Annulée",
     status_refused: "Refusée",

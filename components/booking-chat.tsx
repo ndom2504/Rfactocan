@@ -245,7 +245,7 @@ export function BookingChat({
       setError(data.error ?? "Erreur");
       return;
     }
-    if (data.status === "AWAITING_PAYMENT") {
+    if (data.status === "AWAITING_PAYMENT" && meRole !== "traveler") {
       const pay = await fetch(`/api/payments/${bookingId}/checkout`, {
         method: "POST",
       });
@@ -419,7 +419,6 @@ export function BookingChat({
                     const isFare = Boolean(parsed.offer) || looksLikeFareOffer(m.body);
                     if (isFare) {
                       const canAccept =
-                        meRole !== "traveler" &&
                         fareOpen &&
                         !mine &&
                         !closed;
@@ -514,7 +513,7 @@ export function BookingChat({
         <p className="mt-4 text-sm text-[var(--muted)]">{t("chat_closed")}</p>
       ) : (
         <>
-        {meRole === "traveler" && fareOpen ? (
+        {fareOpen ? (
           <div className="mt-4 space-y-2">
             <Button
               type="button"

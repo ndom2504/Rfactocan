@@ -13,7 +13,7 @@ import { DisputePanel } from "@/components/dispute-panel";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatMoneyFromCents } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { bookingStatusLabel, useI18n } from "@/lib/i18n";
 import { useKeyboardLift } from "@/lib/use-keyboard-lift";
 import {
   Badge,
@@ -87,7 +87,10 @@ type BookingPayload = {
 };
 
 type Tracking = {
+  status?: string;
+  statusLabel?: string;
   steps?: string[];
+  stepLabels?: string[];
   stepIndex?: number;
   events?: { id: string; label: string; createdAt: string }[];
 };
@@ -113,7 +116,7 @@ export default function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const keyboardLift = useKeyboardLift();
   const [data, setData] = useState<BookingPayload | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -255,7 +258,7 @@ export default function BookingDetailScreen() {
         `/api/bookings/${id}/fare-offer/accept`,
         { method: "POST" }
       );
-      if (result.status === "AWAITING_PAYMENT") {
+      if (result.status === "AWAITING_PAYMENT" && isSender) {
         const pay = await api<{ checkoutUrl?: string }>(
           `/api/payments/${id}/checkout`,
           { method: "POST" }
@@ -468,7 +471,9 @@ export default function BookingDetailScreen() {
                   {booking.sender.displayName} ↔{" "}
                   {booking.trip.user.displayName}
                 </Muted>
-                <Badge>{booking.status}</Badge>
+                <Badge>
+                  {bookingStatusLabel(locale, booking.status)}
+                </Badge>
                 {amountLabel ? (
                   <Text
                     style={{
@@ -494,12 +499,16 @@ export default function BookingDetailScreen() {
                   >
                     {t("booking_tracking")}
                   </Text>
-                  {(tracking.steps ?? []).map((step, i) => (
-                    <Muted key={step}>
+                  {(tracking.stepLabels ?? tracking.steps ?? []).map(
+                    (step, i) => (
+                    <Muted key={`${step}-${i}`}>
                       {i === tracking.stepIndex ? "● " : "○ "}
-                      {step}
+                      {tracking.stepLabels
+                        ? step
+                        : bookingStatusLabel(locale, step)}
                     </Muted>
-                  ))}
+                    )
+                  )}
                   {(tracking.events ?? []).slice(-4).map((event) => (
                     <Muted key={event.id}>{event.label}</Muted>
                   ))}
@@ -732,7 +741,6 @@ export default function BookingDetailScreen() {
               !status ||
               ["PROPOSED", "AWAITING_PAYMENT"].includes(status);
             const canAccept =
-              (meRole !== "traveler" || isSender) &&
               fareOpen &&
               !mine &&
               !["CANCELLED", "REFUSED"].includes(booking.status);
@@ -798,8 +806,7 @@ export default function BookingDetailScreen() {
             backgroundColor: colors.background,
           }}
         >
-          {isTraveler &&
-          ["PROPOSED", "AWAITING_PAYMENT"].includes(
+          {["PROPOSED", "AWAITING_PAYMENT"].includes(
             chatStatus || booking.status
           ) ? (
             <View style={{ marginBottom: 8, gap: 6 }}>

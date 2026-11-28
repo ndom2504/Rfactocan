@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { ensurePaymentNotExpired, isPaymentExpired } from "@/lib/payments/expiry";
 import { getPaymentProvider } from "@/lib/payments/provider";
-import { effectivePricePerKg } from "@/lib/negotiation";
+import { agreedFareTotal, effectivePricePerKg } from "@/lib/negotiation";
+import { parseFareOffer } from "@/lib/fare-offer";
 import { prisma } from "@/lib/prisma";
 import { isStripeConfigured } from "@/lib/stripe";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
@@ -10,8 +11,8 @@ import { bookingLane } from "@/lib/booking-lane";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function POST(_request: Request, { params }: Params) {
-  const session = await getSessionUser();
+export async function POST(request: Request, { params }: Params) {
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
@@ -117,10 +118,26 @@ export async function POST(_request: Request, { params }: Params) {
 
     const provider = getPaymentProvider();
     const lane = bookingLane(booking);
+    const lastOffer = await prisma.message.findFirst({
+      where: {
+        bookingId: booking.id,
+        body: { contains: "RFACTO_FARE_OFFER" },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const offerAmount = parseFareOffer(lastOffer?.body).offer?.amount ?? null;
+    const amountMajor = agreedFareTotal({
+      lastOfferAmount: offerAmount,
+      offeredPricePerKg: effectivePricePerKg(booking),
+      fareSnapshotJson: booking.fareSnapshotJson,
+      weightKg: lane.weightKg,
+      listedPricePerKg: booking.trip.pricePerKgCad,
+    });
     const result = await provider.createAuthorization({
       bookingId: booking.id,
       weightKg: lane.weightKg,
       pricePerKgCad: effectivePricePerKg(booking),
+      amountMajor,
       tripCurrency: booking.trip.currency,
       senderEmail: payer?.email ?? booking.sender.email,
       senderId: booking.senderId,

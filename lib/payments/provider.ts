@@ -12,6 +12,8 @@ export type CreateAuthorizationInput = {
   bookingId: string;
   weightKg: number;
   pricePerKgCad: number;
+  /** When set, charge this total instead of weight × price/kg. */
+  amountMajor?: number;
   tripCurrency?: string | null;
   senderEmail: string;
   senderId: string;
@@ -79,8 +81,12 @@ export const stripePaymentProvider: PaymentProvider = {
     });
     const feeBps = await resolveFeeBps(input.fromCountry, input.toCountry);
     const { amountCents, currency } = quotePaymentAmount({
-      weightKg: input.weightKg,
-      pricePerKg: input.pricePerKgCad,
+      weightKg:
+        input.amountMajor != null && input.amountMajor > 0 ? 1 : input.weightKg,
+      pricePerKg:
+        input.amountMajor != null && input.amountMajor > 0
+          ? input.amountMajor
+          : input.pricePerKgCad,
       tripCurrency: input.tripCurrency,
       preferredCurrency: input.preferredCurrency,
       fromCountry: input.fromCountry,

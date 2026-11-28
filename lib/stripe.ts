@@ -28,7 +28,7 @@ export function getPlatformFeeBps() {
 
 export function computePaymentAmounts(weightKg: number, pricePerKgCad: number) {
   const amountCadCents = Math.max(
-    100,
+    50,
     Math.round(weightKg * pricePerKgCad * 100)
   );
   const feeBps = getPlatformFeeBps();

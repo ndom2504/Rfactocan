@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { TRACK_STEPS, stepIndex } from "@/lib/tracking";
+import { TRACK_STEPS, statusEventLabel, stepIndex } from "@/lib/tracking";
 import type { BookingStatus } from "@prisma/client";
 import { bookingLane } from "@/lib/booking-lane";
 
@@ -42,8 +42,8 @@ async function assertParty(bookingId: string, userId: string, isAdmin: boolean) 
   return ok ? booking : null;
 }
 
-export async function GET(_request: Request, { params }: Params) {
-  const session = await getSessionUser();
+export async function GET(request: Request, { params }: Params) {
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
@@ -70,8 +70,10 @@ export async function GET(_request: Request, { params }: Params) {
 
   return NextResponse.json({
     status: current,
+    statusLabel: statusEventLabel(current),
     stepIndex: stepIndex(current),
     steps: TRACK_STEPS,
+    stepLabels: TRACK_STEPS.map((code) => statusEventLabel(code)),
     events: events.map((e) => ({
       ...e,
       meta: JSON.parse(e.metaJson || "{}") as Record<string, unknown>,

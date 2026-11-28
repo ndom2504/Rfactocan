@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { travelerCanReceivePayments } from "@/lib/connect";
-import { bookingLane } from "@/lib/booking-lane";
+import { bookingLane, fareSnapshotFromJson } from "@/lib/booking-lane";
 import { emailPaymentRequested } from "@/lib/email";
 import { formatMoneyFromCents } from "@/lib/currency";
-import { effectivePricePerKg } from "@/lib/negotiation";
+import { parseFareOffer } from "@/lib/fare-offer";
+import { agreedFareTotal } from "@/lib/negotiation";
 import { notifyUserBackground } from "@/lib/notifications";
 import { quotePaymentAmount } from "@/lib/payments/provider";
 import { paymentDeadlineFrom } from "@/lib/payments/expiry";
@@ -16,8 +17,8 @@ import type { BookingStatus } from "@prisma/client";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function POST(_request: Request, { params }: Params) {
-  const session = await getSessionUser();
+export async function POST(request: Request, { params }: Params) {
+  const session = await getSessionUser(request);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
@@ -35,9 +36,11 @@ export async function POST(_request: Request, { params }: Params) {
   if (!booking) {
     return NextResponse.json({ error: "Réservation introuvable" }, { status: 404 });
   }
-  if (booking.senderId !== session.id) {
+  const isSender = booking.senderId === session.id;
+  const isTraveler = booking.trip.userId === session.id;
+  if (!isSender && !isTraveler) {
     return NextResponse.json(
-      { error: "Seul le client peut accepter cette proposition." },
+      { error: "Seules les deux parties peuvent accepter le tarif." },
       { status: 403 }
     );
   }
@@ -53,6 +56,29 @@ export async function POST(_request: Request, { params }: Params) {
       { status: 400 }
     );
   }
+
+  const lastOffer = await prisma.message.findFirst({
+    where: {
+      bookingId: id,
+      body: { contains: "RFACTO_FARE_OFFER" },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (lastOffer && lastOffer.senderId === session.id) {
+    return NextResponse.json(
+      { error: "Vous ne pouvez pas accepter votre propre proposition." },
+      { status: 400 }
+    );
+  }
+  const parsedOffer = parseFareOffer(lastOffer?.body).offer;
+  const snap = fareSnapshotFromJson(booking.fareSnapshotJson) ?? {};
+  const agreed = agreedFareTotal({
+    lastOfferAmount: parsedOffer?.amount,
+    offeredPricePerKg: booking.offeredPricePerKg,
+    fareSnapshotJson: booking.fareSnapshotJson,
+    weightKg: bookingLane(booking).weightKg,
+    listedPricePerKg: booking.trip.pricePerKgCad,
+  });
 
   const stripeOn = isStripeConfigured();
   if (stripeOn) {
@@ -79,6 +105,14 @@ export async function POST(_request: Request, { params }: Params) {
     where: { id },
     data: {
       status: nextStatus,
+      fareSnapshotJson: JSON.stringify({
+        ...snap,
+        clientPays: agreed,
+        currency: booking.trip.currency || "CAD",
+      }),
+      ...(parsedOffer
+        ? { offeredPricePerKg: parsedOffer.perUnit }
+        : {}),
       ...(nextStatus === "AWAITING_PAYMENT"
         ? {
             goodsCertified: true,
@@ -94,7 +128,7 @@ export async function POST(_request: Request, { params }: Params) {
   const lane = bookingLane(booking);
   const route = `${lane.fromCity} → ${lane.toCity}`;
   const currency = booking.trip.currency || "CAD";
-  const amountLabel = `${effectivePricePerKg(booking) * lane.weightKg} ${currency}`;
+  const amountLabel = `${agreed} ${currency}`;
 
   await prisma.message.create({
     data: {
@@ -114,8 +148,8 @@ export async function POST(_request: Request, { params }: Params) {
       },
     });
     const payQuote = quotePaymentAmount({
-      weightKg: lane.weightKg,
-      pricePerKg: effectivePricePerKg(booking),
+      weightKg: 1,
+      pricePerKg: agreed,
       tripCurrency: booking.trip.currency,
       preferredCurrency: booking.sender.preferredCurrency,
       fromCountry: lane.fromCountry,
