@@ -49,6 +49,11 @@ function fareLineForViewer(
 import { toReadableMediaUrl } from "@/lib/storage";
 import { publicContactVerified } from "@/lib/kyc-policy";
 import { shownMemberName } from "@/lib/member-code";
+import { prismaSearchNeedles } from "@/lib/member-search";
+import {
+  communityMemberToFeedItem,
+  searchCommunityMembers,
+} from "@/lib/community-members";
 import {
   communitySourceKey,
   parseCommunityFeedId,
@@ -134,27 +139,36 @@ const AUTHOR_SELECT = {
 } as const;
 
 function wantsMarketplace(filter: string, itemKind: string) {
+  if (filter === "PEOPLE") return false;
   if (!filter || filter === "ALL") return true;
   if (filter === "PARCEL" || filter === "RIDE") return filter === itemKind;
   return filter === itemKind;
+}
+
+function containsInsensitive(term: string) {
+  return { contains: term, mode: "insensitive" as const };
 }
 
 function citySearchWhere(
   q: string,
   extra?: "notes" | "description"
 ) {
-  const term = q.trim();
-  if (!term) return {};
-  const contains = { contains: term, mode: "insensitive" as const };
+  const needles = prismaSearchNeedles(q);
+  if (!needles.length) return {};
   return {
-    OR: [
-      { fromCity: contains },
-      { toCity: contains },
-      { fromCountry: contains },
-      { toCountry: contains },
-      ...(extra === "notes" ? [{ notes: contains }] : []),
-      ...(extra === "description" ? [{ description: contains }] : []),
-    ],
+    OR: needles.flatMap((term) => {
+      const contains = containsInsensitive(term);
+      return [
+        { fromCity: contains },
+        { toCity: contains },
+        { fromCountry: contains },
+        { toCountry: contains },
+        { user: { displayName: contains } },
+        { user: { memberCode: contains } },
+        ...(extra === "notes" ? [{ notes: contains }] : []),
+        ...(extra === "description" ? [{ description: contains }] : []),
+      ];
+    }),
   };
 }
 
@@ -177,6 +191,7 @@ export async function GET(request: Request) {
   );
 
   const lyfts: FeedItem[] = [];
+  const peopleOnly = kind === "PEOPLE";
 
   try {
   await purgeNonLyftCommunityPosts().catch((error) => {
@@ -184,8 +199,9 @@ export async function GET(request: Request) {
   });
   const tripCityWhere = citySearchWhere(cityQ, "notes");
   const parcelCityWhere = citySearchWhere(cityQ, "description");
-  const [lyftTrips, lyftParcels] =
-    await Promise.all([
+  const [lyftTrips, lyftParcels] = peopleOnly
+    ? [[], []]
+    : await Promise.all([
     prisma.trip.findMany({
       where: {
         status: { in: ["OPEN", "FULL"] },
@@ -425,7 +441,24 @@ export async function GET(request: Request) {
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
-  const visible = lyfts.slice(0, take);
+  let members: FeedItem[] = [];
+  if (peopleOnly || cityQ) {
+    try {
+      const people = await searchCommunityMembers(
+        cityQ,
+        peopleOnly || cityQ ? 80 : 24
+      );
+      members = people.map((person) =>
+        communityMemberToFeedItem(person, session.id)
+      );
+    } catch (error) {
+      console.error("Community member directory skipped:", error);
+    }
+  }
+
+  const visible = (
+    peopleOnly ? members : [...members, ...lyfts]
+  ).slice(0, take);
   const connMap = await loadAuthorConnections(
     session.id,
     visible.map((p) => p.author.id)

@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { Platform } from "react-native";
+import { NativeModules, Platform } from "react-native";
 
 export class GoogleNativeCancelled extends Error {
   constructor() {
@@ -33,6 +33,7 @@ function iosClientId() {
 /** Native Google SDK (EAS / dev client). Impossible dans Expo Go. */
 export function canUseNativeGoogle() {
   if (isExpoGo()) return false;
+  if (!NativeModules.RNGoogleSignin) return false;
   if (!webClientId()) return false;
   if (Platform.OS === "ios" && !iosClientId()) return false;
   return true;

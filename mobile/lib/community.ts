@@ -1,5 +1,5 @@
 export type CommunityKind = "BUSINESS" | "OPPORTUNITY" | "COMMUNITY";
-export type CommunityFilter = "" | "PARCEL" | "RIDE";
+export type CommunityFilter = "" | "PARCEL" | "RIDE" | "PEOPLE";
 
 export type CommunityAttachment = {
   url: string;
@@ -67,6 +67,7 @@ export const KIND_LABELS: Record<string, string> = {
   TRIP: "Voyages",
   PARCEL: "Colis",
   RIDE: "Course",
+  PEOPLE: "Personnes",
   SERVICE: "Services",
   PRODUCT: "Produits",
   GIFT: "Dons",
@@ -85,6 +86,7 @@ export const FILTERS: { id: CommunityFilter; label: string }[] = [
   { id: "", label: "Tout" },
   { id: "PARCEL", label: "Colis" },
   { id: "RIDE", label: "Course" },
+  { id: "PEOPLE", label: "Personnes" },
 ];
 
 export function isNativeCommunityPostId(id: string) {
@@ -126,6 +128,7 @@ export function postMatchesQuery(post: CommunityPost, query: string) {
     post.fromCity,
     post.toCity,
     post.author?.displayName,
+    post.author?.bio,
     post.kind,
     KIND_LABELS[post.kind],
   ]

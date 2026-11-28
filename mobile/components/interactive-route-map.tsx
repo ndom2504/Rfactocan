@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
 import Mapbox, {
   Camera,
   LineLayer,
@@ -7,8 +7,9 @@ import Mapbox, {
   MarkerView,
   ShapeSource,
 } from "@rnmapbox/maps";
-import { api } from "@/lib/api";
+import { api, getApiUrl, getToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { isExpoGo } from "@/lib/push";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import type { RouteStop } from "@/lib/route-geo";
@@ -83,7 +84,41 @@ function Pin({ color, label }: { color: string; label: string }) {
   );
 }
 
-export function InteractiveRouteMap({ from, to, coordinates }: Props) {
+function StaticRoutePreview({ from, to }: { from: RouteStop; to: RouteStop }) {
+  const { t } = useI18n();
+  const colors = useOptionalTheme()?.colors ?? lightColors;
+  const [headers, setHeaders] = useState<Record<string, string>>({});
+  useEffect(() => {
+    void getToken().then((token) => {
+      if (!token) return;
+      const bearer = `Bearer ${token}`;
+      setHeaders({
+        Authorization: bearer,
+        "X-Rfacto-Authorization": bearer,
+      });
+    });
+  }, []);
+  const uri = `${getApiUrl()}/api/maps/preview?fromLng=${from.lng}&fromLat=${from.lat}&toLng=${to.lng}&toLat=${to.lat}`;
+  return (
+    <View style={{ height: 280, width: "100%", backgroundColor: colors.surface2 }}>
+      <Image
+        source={{ uri, headers }}
+        style={{ width: "100%", height: "100%" }}
+        resizeMode="cover"
+        accessibilityLabel={t("map_fallback")}
+      />
+    </View>
+  );
+}
+
+export function InteractiveRouteMap(props: Props) {
+  if (isExpoGo()) {
+    return <StaticRoutePreview from={props.from} to={props.to} />;
+  }
+  return <NativeInteractiveRouteMap {...props} />;
+}
+
+function NativeInteractiveRouteMap({ from, to, coordinates }: Props) {
   const { t } = useI18n();
   const colors = useOptionalTheme()?.colors ?? lightColors;
   const camera = useRef<ComponentRef<typeof Camera>>(null);

@@ -78,6 +78,7 @@ const kindLabelKey: Record<string, DictKey> = {
   COMMUNITY: "community_kind_community",
   JOB: "community_kind_jobs",
   MEET: "community_kind_meet",
+  PEOPLE: "community_kind_people",
 };
 
 function isLyftCard(post: FeedPost) {
@@ -149,16 +150,49 @@ export function CommunityFeed() {
       if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
       params.set("limit", "80");
       const qs = params.toString();
-      const res = await fetch(`/api/community/posts${qs ? `?${qs}` : ""}`);
-      const text = await res.text();
+      const q = debouncedQuery.trim();
+      const wantPeople = filter === "PEOPLE" || Boolean(q);
+      const [feedRes, membersRes] = await Promise.all([
+        fetch(`/api/community/posts${qs ? `?${qs}` : ""}`),
+        wantPeople
+          ? fetch(
+              `/api/members/search?${new URLSearchParams({
+                q,
+                limit: "80",
+              }).toString()}`
+            ).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      const text = await feedRes.text();
       let data: { posts?: FeedPost[]; error?: string } = {};
       try {
         data = text ? (JSON.parse(text) as { posts?: FeedPost[]; error?: string }) : {};
       } catch {
         throw new Error("Impossible de charger la communauté");
       }
-      if (!res.ok) throw new Error(data.error || "Erreur");
-      setPosts(data.posts ?? []);
+      if (!feedRes.ok) throw new Error(data.error || "Erreur");
+      let memberPosts: FeedPost[] = [];
+      if (membersRes?.ok) {
+        try {
+          const memberData = (await membersRes.json()) as { posts?: FeedPost[] };
+          memberPosts = memberData.posts ?? [];
+        } catch {
+          memberPosts = [];
+        }
+      }
+      const byId = new Map<string, FeedPost>();
+      for (const post of memberPosts) byId.set(post.id, post);
+      for (const post of data.posts ?? []) {
+        if (!byId.has(post.id)) byId.set(post.id, post);
+      }
+      const merged = [...byId.values()];
+      setPosts(
+        filter === "PEOPLE"
+          ? merged.filter(
+              (post) => post.kind === "PEOPLE" || post.id.startsWith("member:")
+            )
+          : merged
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
     } finally {
@@ -336,6 +370,7 @@ export function CommunityFeed() {
           post.fromCity,
           post.toCity,
           post.author.displayName,
+          post.author.bio,
           post.author.country,
         ]
           .filter(Boolean)

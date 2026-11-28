@@ -12,6 +12,7 @@ export type CommunityPostKindId = (typeof COMMUNITY_POST_KINDS)[number];
 export const COMMUNITY_FEED_FILTERS = [
   "PARCEL",
   "RIDE",
+  "PEOPLE",
 ] as const;
 
 export type CommunityFeedFilterId = (typeof COMMUNITY_FEED_FILTERS)[number];

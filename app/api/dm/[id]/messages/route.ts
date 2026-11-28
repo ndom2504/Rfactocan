@@ -100,10 +100,20 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   const peerId = otherUserId(thread, session.id);
-  const peer = await prisma.user.findUnique({
-    where: { id: peerId },
-    select: peerSelect,
-  });
+  const senderIds = [...new Set(messages.map((m) => m.senderId).filter(Boolean))];
+  const [peer, senders] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: peerId },
+      select: peerSelect,
+    }),
+    senderIds.length
+      ? prisma.user.findMany({
+          where: { id: { in: senderIds } },
+          select: peerSelect,
+        })
+      : Promise.resolve([]),
+  ]);
+  const senderById = Object.fromEntries(senders.map((s) => [s.id, s]));
 
   let canInvoice = false;
   try {
@@ -129,6 +139,7 @@ export async function GET(_request: Request, { params }: Params) {
     },
     messages: messages.map((m) => ({
       ...m,
+      sender: senderById[m.senderId] ?? null,
       reactions: reactionByMessage[m.id] ?? [],
     })),
     canInvoice,
@@ -169,6 +180,7 @@ export async function POST(request: Request, { params }: Params) {
         contextType: body.contextType ?? thread.lastContextType,
         contextId: body.contextId ?? thread.lastContextId,
       },
+      include: { sender: { select: peerSelect } },
     });
     void persistTyping(id, session.id, false);
 

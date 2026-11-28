@@ -129,6 +129,7 @@ const FR = {
   announce_mode_colis: "Colis",
   announce_mode_course: "Course",
   community_kind_ride: "Course",
+  community_kind_people: "Personnes",
   new_request_course_subtitle:
     "Indiquez d’où vous partez et où vous allez. Les chauffeurs voient votre lyft dans la communauté.",
   publish_intent_product: "Produit",
@@ -393,8 +394,8 @@ const FR = {
   services_own_listing: "C’est votre offre.",
   community_announce_prompt:
     "Publiez un lyft colis ou un lyft course. Les annonces apparaissent dans la communauté.",
-  community_search_placeholder: "Rechercher un trajet par ville…",
-  community_search_empty: "Aucun trajet pour cette ville.",
+  community_search_placeholder: "Ville, nom ou identifiant…",
+  community_search_empty: "Aucun trajet ni membre pour cette recherche.",
   community_empty: "Aucun colis ni course pour le moment.",
   filter_all: "Tout",
   community_kind_announce: "Annonces",
@@ -1078,6 +1079,7 @@ const EN: Record<keyof typeof FR, string> = {
   announce_mode_colis: "Parcel",
   announce_mode_course: "Ride",
   community_kind_ride: "Ride",
+  community_kind_people: "People",
   new_request_course_subtitle:
     "Say where you start and where you go. Drivers see your lyft in the community.",
   publish_intent_product: "Product",
@@ -1324,8 +1326,8 @@ const EN: Record<keyof typeof FR, string> = {
   services_own_listing: "This is your listing.",
   community_announce_prompt:
     "Publish a parcel lyft or a ride lyft. Announcements appear in the community.",
-  community_search_placeholder: "Search a trip by city…",
-  community_search_empty: "No trip matches this city.",
+  community_search_placeholder: "City, name or member ID…",
+  community_search_empty: "No trip or member matches this search.",
   community_empty: "No parcels or rides yet.",
   filter_all: "All",
   community_kind_announce: "Announcements",

@@ -1,5 +1,5 @@
 import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   ActivityIndicator,
@@ -23,7 +23,6 @@ import {
   attachmentIsVideo,
   FILTERS,
   isNativeCommunityPostId,
-  postMatchesQuery,
   type CommunityFilter,
   type CommunityPost,
   KIND_LABELS,
@@ -257,15 +256,37 @@ export default function CommunityScreen() {
   }, [query]);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError("");
+    setLoading(true);
     try {
+      const q = debouncedQuery.trim();
       const params = new URLSearchParams({ limit: "80" });
       if (filter) params.set("kind", filter);
-      if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
+      if (q) params.set("q", q);
       const path = `/api/community/posts?${params.toString()}`;
-      const data = await api<{ posts: CommunityPost[] }>(path);
-      setPosts(data.posts ?? []);
+      const wantPeople = filter === "PEOPLE" || Boolean(q);
+      const [feed, members] = await Promise.all([
+        api<{ posts: CommunityPost[] }>(path),
+        wantPeople
+          ? api<{ posts?: CommunityPost[] }>(
+              `/api/members/search?${new URLSearchParams({
+                q,
+                limit: "80",
+              }).toString()}`
+            ).catch(() => ({ posts: [] as CommunityPost[] }))
+          : Promise.resolve({ posts: [] as CommunityPost[] }),
+      ]);
+      const byId = new Map<string, CommunityPost>();
+      for (const post of members.posts ?? []) byId.set(post.id, post);
+      for (const post of feed.posts ?? []) {
+        if (!byId.has(post.id)) byId.set(post.id, post);
+      }
+      const merged = [...byId.values()];
+      setPosts(
+        filter === "PEOPLE"
+          ? merged.filter((post) => post.kind === "PEOPLE" || post.id.startsWith("member:"))
+          : merged
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
     } finally {
@@ -285,10 +306,7 @@ export default function CommunityScreen() {
     }
   }, [params.annoncer, router]);
 
-  const visible = useMemo(
-    () => posts.filter((p) => postMatchesQuery(p, query)),
-    [posts, query]
-  );
+  const visible = posts;
 
   function filterLabel(id: CommunityFilter) {
     switch (id) {
@@ -296,17 +314,20 @@ export default function CommunityScreen() {
         return t("community_kind_parcel");
       case "RIDE":
         return t("community_kind_ride");
+      case "PEOPLE":
+        return t("community_kind_people");
       default:
         return t("filter_all");
     }
   }
 
   function kindLabel(kind: string) {
-    const keys: Record<string, "community_kind_announce" | "community_kind_trip" | "community_kind_parcel" | "community_kind_ride" | "community_kind_service" | "community_kind_product" | "community_kind_gift" | "community_kind_business" | "community_kind_opportunity" | "community_kind_community"> = {
+    const keys: Record<string, "community_kind_announce" | "community_kind_trip" | "community_kind_parcel" | "community_kind_ride" | "community_kind_people" | "community_kind_service" | "community_kind_product" | "community_kind_gift" | "community_kind_business" | "community_kind_opportunity" | "community_kind_community"> = {
       ANNOUNCE: "community_kind_announce",
       TRIP: "community_kind_trip",
       PARCEL: "community_kind_parcel",
       RIDE: "community_kind_ride",
+      PEOPLE: "community_kind_people",
       SERVICE: "community_kind_service",
       PRODUCT: "community_kind_product",
       GIFT: "community_kind_gift",
@@ -709,7 +730,7 @@ export default function CommunityScreen() {
       <FlatList
         data={visible}
         keyExtractor={(item) => item.id}
-        refreshing={loading}
+        refreshing={false}
         onRefresh={() => void load()}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: 40 }}
@@ -730,7 +751,9 @@ export default function CommunityScreen() {
                 lineHeight: 22,
               }}
             >
-              {t("community_empty")}
+              {query.trim()
+                ? t("community_search_empty")
+                : t("community_empty")}
             </Text>
           )
         }

@@ -13,6 +13,11 @@ if (!process.env.EAS_BUILD) {
       __dirname,
       "metro-stubs/webrtc.js"
     ),
+    "@react-native-google-signin/google-signin": path.resolve(
+      __dirname,
+      "metro-stubs/google-signin.js"
+    ),
+    "@rnmapbox/maps": path.resolve(__dirname, "metro-stubs/mapbox.js"),
   };
 }
 
