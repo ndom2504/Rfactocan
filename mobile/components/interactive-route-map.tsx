@@ -14,6 +14,10 @@ import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import type { RouteStop } from "@/lib/route-geo";
 
+const CAMERA_PAD = 22;
+/** ~2 km so a 1.4 km hop fills Laurier-Station, not the planet. */
+const MIN_SPAN_DEG = 0.018;
+
 type Props = {
   from: RouteStop;
   to: RouteStop;
@@ -41,11 +45,21 @@ function boundsOf(
     minLat = Math.min(minLat, lat);
     maxLat = Math.max(maxLat, lat);
   }
-  const padLng = Math.max(0.012, (maxLng - minLng) * 0.18);
-  const padLat = Math.max(0.01, (maxLat - minLat) * 0.18);
+  const midLng = (minLng + maxLng) / 2;
+  const midLat = (minLat + maxLat) / 2;
+  const spanLng = Math.max(maxLng - minLng, MIN_SPAN_DEG);
+  const spanLat = Math.max(maxLat - minLat, MIN_SPAN_DEG);
+  const padLng = spanLng * 0.22;
+  const padLat = spanLat * 0.22;
   return {
-    ne: [maxLng + padLng, maxLat + padLat] as [number, number],
-    sw: [minLng - padLng, minLat - padLat] as [number, number],
+    ne: [midLng + spanLng / 2 + padLng, midLat + spanLat / 2 + padLat] as [
+      number,
+      number,
+    ],
+    sw: [midLng - spanLng / 2 - padLng, midLat - spanLat / 2 - padLat] as [
+      number,
+      number,
+    ],
   };
 }
 
@@ -118,14 +132,49 @@ function StaticRoutePreview({
     q.set("liveLat", String(live.lat));
   }
   const uri = `${getApiUrl()}/api/maps/preview?${q.toString()}`;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+  if (!headers.Authorization) {
+    return (
+      <View
+        style={{
+          height: 280,
+          width: "100%",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.surface2,
+        }}
+      >
+        <Text style={{ color: colors.muted }}>{t("map_loading")}</Text>
+      </View>
+    );
+  }
   return (
     <View style={{ height: 280, width: "100%", backgroundColor: colors.surface2 }}>
-      <Image
-        source={{ uri, headers }}
-        style={{ width: "100%", height: "100%" }}
-        resizeMode="cover"
-        accessibilityLabel={t("map_fallback")}
-      />
+      {failed ? (
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <Text style={{ color: colors.muted, textAlign: "center" }}>
+            {t("map_fallback")}
+          </Text>
+        </View>
+      ) : (
+        <Image
+          source={{ uri, headers }}
+          style={{ width: "100%", height: "100%" }}
+          resizeMode="cover"
+          accessibilityLabel={t("map_fallback")}
+          onError={() => setFailed(true)}
+        />
+      )}
     </View>
   );
 }
@@ -177,8 +226,20 @@ function NativeInteractiveRouteMap({ from, to, coordinates, live }: Props) {
     };
   }, []);
 
+  const cameraPad = [CAMERA_PAD, CAMERA_PAD, CAMERA_PAD, CAMERA_PAD] as [
+    number,
+    number,
+    number,
+    number,
+  ];
+
+  useEffect(() => {
+    if (!ready) return;
+    camera.current?.fitBounds(bounds.ne, bounds.sw, cameraPad, 350);
+  }, [ready, bounds.ne, bounds.sw]);
+
   function recenter() {
-    camera.current?.fitBounds(bounds.ne, bounds.sw, [56, 48, 56, 48], 450);
+    camera.current?.fitBounds(bounds.ne, bounds.sw, cameraPad, 450);
   }
 
   if (failed) {
@@ -222,7 +283,10 @@ function NativeInteractiveRouteMap({ from, to, coordinates, live }: Props) {
   };
 
   return (
-    <View style={{ height: 280, width: "100%" }}>
+    <View
+      style={{ height: 280, width: "100%" }}
+      key={`${from.lng.toFixed(5)},${from.lat.toFixed(5)}-${to.lng.toFixed(5)},${to.lat.toFixed(5)}`}
+    >
       <MapView
         style={{ flex: 1 }}
         styleURL="mapbox://styles/mapbox/streets-v12"
@@ -236,10 +300,10 @@ function NativeInteractiveRouteMap({ from, to, coordinates, live }: Props) {
           ref={camera}
           bounds={bounds}
           padding={{
-            paddingTop: 56,
-            paddingBottom: 56,
-            paddingLeft: 48,
-            paddingRight: 48,
+            paddingTop: CAMERA_PAD,
+            paddingBottom: CAMERA_PAD,
+            paddingLeft: CAMERA_PAD,
+            paddingRight: CAMERA_PAD,
           }}
           animationDuration={0}
         />

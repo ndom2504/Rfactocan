@@ -84,6 +84,7 @@ export function RouteMapPicker({
       onChangeRef.current(null);
       return;
     }
+    let cancelled = false;
     const fallback = withRouteMetrics({ from, to });
     setEta({ km: fallback.distanceKm ?? 0, min: fallback.durationMin ?? 1 });
     setLine([
@@ -103,7 +104,7 @@ export function RouteMapPicker({
       coordinates?: [number, number][];
     }>(`/api/maps/directions?${params}`)
       .then((data) => {
-        if (!data.distanceKm) return;
+        if (cancelled || !data.distanceKm) return;
         const coordinates =
           data.coordinates && data.coordinates.length >= 2
             ? data.coordinates
@@ -114,11 +115,14 @@ export function RouteMapPicker({
           from,
           to,
           distanceKm: data.distanceKm,
-          durationMin: data.durationMin,
+          durationMin: data.durationMin ?? 1,
           coordinates,
         });
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [from, to]);
 
   function pick(side: "from" | "to", hit: Suggestion) {

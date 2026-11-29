@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { fetchDrivingRoute } from "@/lib/mapbox-driving";
+import { isSaneLatLng } from "@/lib/map-suggest";
 
 export async function GET(request: Request) {
   const session = await getSessionUser(request);
@@ -12,10 +13,11 @@ export async function GET(request: Request) {
   const fromLat = Number(searchParams.get("fromLat"));
   const toLng = Number(searchParams.get("toLng"));
   const toLat = Number(searchParams.get("toLat"));
-  if (
-    ![fromLng, fromLat, toLng, toLat].every((n) => Number.isFinite(n))
-  ) {
-    return NextResponse.json({ error: "Itinéraire incomplet" }, { status: 400 });
+  if (!isSaneLatLng(fromLat, fromLng) || !isSaneLatLng(toLat, toLng)) {
+    return NextResponse.json(
+      { error: "Coordonnées GPS invalides pour cet itinéraire." },
+      { status: 400 }
+    );
   }
   const route = await fetchDrivingRoute(
     { lng: fromLng, lat: fromLat },

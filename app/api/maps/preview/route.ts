@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { mapboxAccessToken } from "@/lib/mapbox-server";
 import { decodePolyline, encodePolyline, fitStaticPolyline } from "@/lib/mapbox-static";
-import { distanceKm } from "@/lib/map-suggest";
+import { distanceKm, isSaneLatLng } from "@/lib/map-suggest";
 
 async function drivingPolyline(
   token: string,
@@ -61,8 +61,14 @@ export async function GET(request: Request) {
   const fromLat = Number(searchParams.get("fromLat"));
   const toLng = Number(searchParams.get("toLng"));
   const toLat = Number(searchParams.get("toLat"));
-  if (![fromLng, fromLat, toLng, toLat].every((n) => Number.isFinite(n))) {
-    return NextResponse.json({ error: "Itinéraire incomplet" }, { status: 400 });
+  if (
+    !isSaneLatLng(fromLat, fromLng) ||
+    !isSaneLatLng(toLat, toLng)
+  ) {
+    return NextResponse.json(
+      { error: "Coordonnées GPS invalides pour cet itinéraire." },
+      { status: 400 }
+    );
   }
 
   let polyline = await drivingPolyline(
@@ -112,9 +118,7 @@ export async function GET(request: Request) {
   const liveLng = Number(searchParams.get("liveLng"));
   const liveLat = Number(searchParams.get("liveLat"));
   const live =
-    Number.isFinite(liveLng) && Number.isFinite(liveLat)
-      ? { lng: liveLng, lat: liveLat }
-      : null;
+    isSaneLatLng(liveLat, liveLng) ? { lng: liveLng, lat: liveLat } : null;
 
   const fitted = fitStaticPolyline(
     polyline,
@@ -143,7 +147,9 @@ export async function GET(request: Request) {
   return new NextResponse(buf, {
     headers: {
       "Content-Type": attempt.headers.get("content-type") || "image/png",
-      "Cache-Control": live ? "private, max-age=15" : "private, max-age=120",
+      "Cache-Control": live
+        ? "private, max-age=15"
+        : "private, max-age=30, must-revalidate",
     },
   });
 }

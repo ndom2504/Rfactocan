@@ -28,6 +28,7 @@ export function RouteMapPicker({
   const [fromHits, setFromHits] = useState<Suggestion[]>([]);
   const [toHits, setToHits] = useState<Suggestion[]>([]);
   const [eta, setEta] = useState<{ km: number; min: number } | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -76,6 +77,7 @@ export function RouteMapPicker({
       onChangeRef.current(null);
       return;
     }
+    let cancelled = false;
     const fallback = withRouteMetrics({ from, to });
     setEta({ km: fallback.distanceKm ?? 0, min: fallback.durationMin ?? 1 });
     onChangeRef.current(fallback);
@@ -87,17 +89,30 @@ export function RouteMapPicker({
     });
     void fetch(`/api/maps/directions?${params}`)
       .then((r) => r.json())
-      .then((data) => {
-        if (!data.distanceKm) return;
-        setEta({ km: data.distanceKm, min: data.durationMin });
+      .then(
+        (data: {
+          distanceKm?: number;
+          durationMin?: number;
+          coordinates?: [number, number][];
+        }) => {
+        if (cancelled || !data.distanceKm) return;
+        setEta({ km: data.distanceKm, min: data.durationMin ?? 1 });
         onChangeRef.current({
           from,
           to,
           distanceKm: data.distanceKm,
-          durationMin: data.durationMin,
+          durationMin: data.durationMin ?? 1,
+          coordinates:
+            data.coordinates && data.coordinates.length >= 2
+              ? data.coordinates
+              : undefined,
         });
-      })
+      }
+      )
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [from, to]);
 
   function pick(side: "from" | "to", hit: Suggestion) {
@@ -116,6 +131,10 @@ export function RouteMapPicker({
     from && to
       ? `/api/maps/preview?fromLng=${from.lng}&fromLat=${from.lat}&toLng=${to.lng}&toLat=${to.lat}`
       : "";
+
+  useEffect(() => {
+    setMapFailed(false);
+  }, [preview]);
 
   return (
     <div className="space-y-3">
@@ -178,13 +197,19 @@ export function RouteMapPicker({
         </div>
       </div>
       <div className="h-64 w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] sm:h-80">
-        {preview ? (
+        {preview && !mapFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            key={preview}
             src={preview}
             alt=""
             className="h-full w-full object-cover"
+            onError={() => setMapFailed(true)}
           />
+        ) : preview && mapFailed ? (
+          <p className="flex h-full items-center justify-center px-4 text-center text-sm text-[var(--muted)]">
+            {t("map_unavailable")}
+          </p>
         ) : (
           <p className="flex h-full items-center justify-center px-4 text-center text-sm text-[var(--muted)]">
             {t("map_need_both")}

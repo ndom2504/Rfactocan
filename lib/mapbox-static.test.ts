@@ -5,6 +5,7 @@ import {
   encodePolyline,
   fitStaticPolyline,
   mapboxStaticImageUrl,
+  routeViewportBbox,
   staticPathOverlay,
 } from "./mapbox-static";
 
@@ -27,6 +28,46 @@ describe("encodePolyline", () => {
     assert.equal(decoded.length, 2);
     assert.ok(Math.abs(decoded[0]![0] - line[0]![0]) < 1e-5);
     assert.ok(Math.abs(decoded[0]![1] - line[0]![1]) < 1e-5);
+  });
+});
+
+describe("routeViewportBbox", () => {
+  it("keeps a 1.4 km Laurier-Station hop in town, not the world", () => {
+    const talbot: [number, number] = [-71.632, 46.540];
+    const laurie: [number, number] = [-71.618, 46.548];
+    const [west, south, east, north] = routeViewportBbox([talbot, laurie]);
+    assert.ok(east - west < 0.12, `lng span ${east - west}`);
+    assert.ok(north - south < 0.12, `lat span ${north - south}`);
+    assert.ok(west < talbot[0] && talbot[0] < east);
+    assert.ok(south < talbot[1] && talbot[1] < north);
+  });
+
+  it("frames Québec → Lévis as a river hop, not the province", () => {
+    const [west, south, east, north] = routeViewportBbox([
+      [-71.208, 46.813],
+      [-71.177, 46.738],
+    ]);
+    assert.ok(east - west < 0.2);
+    assert.ok(north - south < 0.2);
+  });
+
+  it("still frames Québec → Montréal without collapsing", () => {
+    const [west, , east] = routeViewportBbox([
+      [-71.208, 46.813],
+      [-73.567, 45.502],
+    ]);
+    assert.ok(east - west > 1.5);
+    assert.ok(east - west < 8);
+  });
+
+  it("frames Montréal → Toronto at corridor scale, not the globe", () => {
+    const [west, south, east, north] = routeViewportBbox([
+      [-73.567, 45.502],
+      [-79.383, 43.653],
+    ]);
+    assert.ok(east - west > 4);
+    assert.ok(east - west < 14);
+    assert.ok(north - south < 8);
   });
 });
 
@@ -70,11 +111,16 @@ describe("staticPathOverlay", () => {
 });
 
 describe("mapboxStaticImageUrl", () => {
-  it("uses auto framing, padding, and does not encode the whole overlay twice", () => {
+  it("frames with an explicit bbox, not auto+padding", () => {
     const overlay = staticPathOverlay(-71.2, 46.8, -71.9, 45.4, "abc");
-    const url = mapboxStaticImageUrl("pk.test", overlay);
-    assert.equal(url.includes("/auto/800x400@2x"), true);
-    assert.equal(url.includes("padding=48"), true);
+    const bbox = routeViewportBbox([
+      [-71.2, 46.8],
+      [-71.9, 45.4],
+    ]);
+    const url = mapboxStaticImageUrl("pk.test", overlay, bbox);
+    assert.equal(url.includes("/auto/"), false);
+    assert.equal(url.includes("padding="), false);
+    assert.equal(url.includes(`${bbox[0]},${bbox[1]},${bbox[2]},${bbox[3]}`), true);
     assert.equal(url.includes(overlay), true);
     assert.equal(url.includes(encodeURIComponent(overlay)), false);
   });

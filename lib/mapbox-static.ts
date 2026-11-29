@@ -92,8 +92,50 @@ export function staticPathOverlay(
   return [path, start, end, vehicle].filter(Boolean).join(",");
 }
 
-export function mapboxStaticImageUrl(token: string, overlay: string) {
-  return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${overlay}/auto/800x400@2x?access_token=${encodeURIComponent(token)}&padding=48`;
+/**
+ * Explicit Static Images viewport. `auto` + padding on a 1–2 km route
+ * zooms Mapbox out to the whole world; a bbox sized to the trip does not.
+ * west,south,east,north — GeoJSON order, not lat/lng swapped.
+ */
+export function routeViewportBbox(
+  points: [number, number][],
+  minSpanDeg = 0.018
+): [number, number, number, number] {
+  if (!points.length) {
+    throw new Error("empty_bbox");
+  }
+  let minLng = points[0]![0];
+  let maxLng = points[0]![0];
+  let minLat = points[0]![1];
+  let maxLat = points[0]![1];
+  for (const [lng, lat] of points) {
+    minLng = Math.min(minLng, lng);
+    maxLng = Math.max(maxLng, lng);
+    minLat = Math.min(minLat, lat);
+    maxLat = Math.max(maxLat, lat);
+  }
+  const midLng = (minLng + maxLng) / 2;
+  const midLat = (minLat + maxLat) / 2;
+  const spanLng = Math.max(maxLng - minLng, minSpanDeg);
+  const spanLat = Math.max(maxLat - minLat, minSpanDeg);
+  const padLng = spanLng * 0.22;
+  const padLat = spanLat * 0.22;
+  const west = Math.max(-180, midLng - spanLng / 2 - padLng);
+  const east = Math.min(180, midLng + spanLng / 2 + padLng);
+  const south = Math.max(-85, midLat - spanLat / 2 - padLat);
+  const north = Math.min(85, midLat + spanLat / 2 + padLat);
+  return [west, south, east, north];
+}
+
+export function mapboxStaticImageUrl(
+  token: string,
+  overlay: string,
+  bbox?: [number, number, number, number]
+) {
+  const position = bbox
+    ? `${bbox[0]},${bbox[1]},${bbox[2]},${bbox[3]}`
+    : "auto";
+  return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${overlay}/${position}/800x400@2x?access_token=${encodeURIComponent(token)}`;
 }
 
 const STATIC_URL_MAX = 7800;
@@ -108,6 +150,13 @@ export function fitStaticPolyline(
   token: string,
   live?: { lng: number; lat: number } | null
 ) {
+  const pinPoints: [number, number][] = [
+    [fromLng, fromLat],
+    [toLng, toLat],
+  ];
+  if (live && Number.isFinite(live.lng) && Number.isFinite(live.lat)) {
+    pinPoints.push([live.lng, live.lat]);
+  }
   const candidates = [polyline];
   const decoded = decodePolyline(polyline);
   if (decoded.length > 80) {
@@ -132,9 +181,13 @@ export function fitStaticPolyline(
       line,
       live
     );
-    const url = mapboxStaticImageUrl(token, overlay);
+    const linePts = decodePolyline(line);
+    const bbox = routeViewportBbox(
+      linePts.length ? [...pinPoints, ...linePts] : pinPoints
+    );
+    const url = mapboxStaticImageUrl(token, overlay, bbox);
     if (url.length <= STATIC_URL_MAX) {
-      return { overlay, url, polyline: line };
+      return { overlay, url, polyline: line, bbox };
     }
   }
   return null;
