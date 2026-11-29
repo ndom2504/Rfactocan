@@ -164,8 +164,8 @@ function StaticRoutePreview({
     return (
       <View
         style={{
-          height: 280,
           width: "100%",
+          aspectRatio: 2,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: colors.surface2,
@@ -176,7 +176,7 @@ function StaticRoutePreview({
     );
   }
   return (
-    <View style={{ height: 280, width: "100%", backgroundColor: colors.surface2 }}>
+    <View style={{ width: "100%", aspectRatio: 2, backgroundColor: colors.surface2 }}>
       {failed || !dataUri ? (
         <View
           style={{
@@ -194,7 +194,7 @@ function StaticRoutePreview({
         <Image
           source={{ uri: dataUri }}
           style={{ width: "100%", height: "100%" }}
-          resizeMode="cover"
+          resizeMode="contain"
           accessibilityLabel={t("map_fallback")}
           onError={() => setFailed(true)}
         />

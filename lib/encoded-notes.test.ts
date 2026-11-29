@@ -23,4 +23,20 @@ describe("publicListingNotes", () => {
     assert.equal(notes.includes("units="), false);
     assert.equal(notes.includes("Merci"), true);
   });
+
+  it("does not leak a quote marker when a route block follows", () => {
+    const raw = [
+      "[[RFACTO_QUOTE]]",
+      "clientPays=10",
+      "[[RFACTO_ROUTE]]",
+      "fromAddress=A",
+      "[[RFACTO_ROUTE]]",
+      "[[RFACTO_QUOTE]]",
+      "Pot de sucre",
+    ].join("\n");
+    const { notes } = publicListingNotes(raw);
+    assert.equal(notes.includes("RFACTO"), false);
+    assert.equal(notes.includes("[["), false);
+    assert.equal(notes.includes("Pot de sucre"), true);
+  });
 });

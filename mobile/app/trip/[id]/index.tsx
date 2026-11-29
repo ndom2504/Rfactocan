@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
-import { api, getToken, mediaUrl } from "@/lib/api";
+import { api, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -18,8 +18,9 @@ import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
 import { transportModeLabel, transportTypeLabel } from "@/lib/transport";
 import { publicListingNotes } from "@/lib/encoded-notes";
 import { parseQuoteFromText, publicClientPriceAmount } from "@/lib/quote";
-import { mapsPreviewPath, parseRouteFromText } from "@/lib/route-geo";
+import { parseRouteFromText } from "@/lib/route-geo";
 import { formatDriveDuration } from "@/lib/community";
+import { InteractiveRouteMap } from "@/components/interactive-route-map";
 
 type Trip = {
   id: string;
@@ -85,18 +86,6 @@ export default function TripDetailScreen() {
     () => publicListingNotes(trip?.notes ?? ""),
     [trip?.notes]
   );
-  const [mapHeaders, setMapHeaders] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!route) return;
-    void getToken().then((token) => {
-      if (!token) return;
-      const bearer = `Bearer ${token}`;
-      setMapHeaders({
-        Authorization: bearer,
-        "X-Rfacto-Authorization": bearer,
-      });
-    });
-  }, [route]);
 
   if (loading) {
     return (
@@ -115,16 +104,12 @@ export default function TripDetailScreen() {
   }
 
   const isCourse = trip.lyftKind === "course";
-  const lane =
-    route?.from.address && route.to.address
-      ? `${route.from.address} → ${route.to.address}`
-      : `${trip.fromCity} → ${trip.toCity}`;
+  const lane = `${route?.from.city || trip.fromCity} → ${route?.to.city || trip.toCity}`;
   const seatsOffered = trip.seatsOffered ?? trip.weightKg;
   const clientPrice = publicClientPriceAmount(fare, {
     kind: isCourse ? "course" : "colis",
     seatsOffered,
   });
-  const mapUrl = route ? mediaUrl(mapsPreviewPath(route)) : null;
 
   return (
     <Screen>
@@ -135,20 +120,21 @@ export default function TripDetailScreen() {
             {isCourse ? t("community_kind_ride") : t("community_kind_parcel")}
             {trip.departAt ? ` · ${formatDate(trip.departAt)}` : ""}
           </Muted>
-          {mapUrl ? (
-            <Image
-              source={{
-                uri: mapUrl,
-                headers: mapHeaders,
-              }}
+          {route ? (
+            <View
               style={{
-                width: "100%",
-                height: 160,
-                borderRadius: 12,
                 marginTop: 10,
+                borderRadius: 12,
+                overflow: "hidden",
               }}
-              resizeMode="contain"
-            />
+            >
+              <InteractiveRouteMap from={route.from} to={route.to} />
+            </View>
+          ) : null}
+          {route?.from.address ? (
+            <Muted>
+              {route.from.address} → {route.to.address}
+            </Muted>
           ) : null}
           {route?.distanceKm != null ? (
             <Muted>
@@ -182,34 +168,43 @@ export default function TripDetailScreen() {
               {isCourse ? ` ${t("course_card_per_seat")}` : ""}
             </Muted>
           ) : null}
-          <Muted>
-            {isCourse ? "Chauffeur" : "Voyageur"} : {trip.user.displayName}
-          </Muted>
         </Card>
-        {carrier.vehicle ? (
-          <Card>
-            <Text style={{ fontWeight: "700", color: colors.foreground }}>
-              {t("vehicle_section")}
-            </Text>
-            <Muted>
-              {t("vehicle_plate")} : {carrier.vehicle.plate}
-            </Muted>
-            <Muted>
-              {t("vehicle_license")} : {carrier.vehicle.licenseNumber}
-            </Muted>
-            {carrier.vehicle.photoUrl ? (
-              <Image
-                source={{ uri: mediaUrl(carrier.vehicle.photoUrl) }}
+        <Card>
+          <Text style={{ fontWeight: "700", color: colors.foreground }}>
+            {isCourse ? "Chauffeur" : "Voyageur"}
+          </Text>
+          <Muted>{trip.user.displayName}</Muted>
+          {carrier.vehicle ? (
+            <>
+              <Text
                 style={{
-                  width: "100%",
-                  height: 160,
-                  borderRadius: 10,
-                  marginTop: 8,
+                  fontWeight: "700",
+                  color: colors.foreground,
+                  marginTop: 10,
                 }}
-              />
-            ) : null}
-          </Card>
-        ) : null}
+              >
+                {t("vehicle_section")}
+              </Text>
+              <Muted>
+                {t("vehicle_plate")} : {carrier.vehicle.plate}
+              </Muted>
+              <Muted>
+                {t("vehicle_license")} : {carrier.vehicle.licenseNumber}
+              </Muted>
+              {carrier.vehicle.photoUrl ? (
+                <Image
+                  source={{ uri: mediaUrl(carrier.vehicle.photoUrl) }}
+                  style={{
+                    width: "100%",
+                    height: 160,
+                    borderRadius: 10,
+                    marginTop: 8,
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </Card>
         {carrier.commercial ? (
           <Card>
             <Text style={{ fontWeight: "700", color: colors.foreground }}>
