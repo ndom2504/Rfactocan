@@ -63,11 +63,12 @@ export async function GET(_request: Request, { params }: Params) {
   const isSender = booking.senderId === session.id;
   const isTraveler = booking.trip.userId === session.id;
   const phase = otpPhase(booking.status);
+  const handoverExpiresAt = booking.handoverExpiresAt;
   const active =
     Boolean(phase) &&
     Boolean(booking.handoverToken) &&
-    Boolean(booking.handoverExpiresAt) &&
-    booking.handoverExpiresAt > new Date();
+    handoverExpiresAt != null &&
+    handoverExpiresAt > new Date();
 
   let qrDataUrl: string | null = null;
   let confirmUrl: string | null = null;

@@ -92,26 +92,10 @@ export default async function RequestsPage({ searchParams }: Props) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle>
-                      {req.needType === "SERVICE"
-                        ? `${req.toCity} · ${t(locale, "order_need_service")}`
-                        : req.needType === "PRODUCT"
-                          ? `${req.toCity} · ${t(locale, "order_need_product")}`
-                          : req.needType === "JOB_SEEK"
-                            ? `${req.jobTitle || t(locale, "order_need_job_seek")} · ${req.toCity}`
-                            : req.needType === "JOB_OFFER"
-                              ? `${req.jobTitle || t(locale, "order_need_job_offer")} · ${req.toCity}`
-                              : `${req.fromCity} → ${req.toCity}`}
+                      {`${req.fromCity} → ${req.toCity}`}
                     </CardTitle>
                     <Badge className="bg-[var(--surface-2)] text-[var(--foreground)]">
-                      {req.needType === "SERVICE"
-                        ? t(locale, "order_need_service")
-                        : req.needType === "PRODUCT"
-                          ? t(locale, "order_need_product")
-                          : req.needType === "JOB_SEEK"
-                            ? t(locale, "order_need_job_seek")
-                            : req.needType === "JOB_OFFER"
-                              ? t(locale, "order_need_job_offer")
-                              : t(locale, "order_need_parcel")}
+                      {t(locale, "order_need_parcel")}
                     </Badge>
                     {isOwner && (
                       <Badge className="bg-[var(--accent-soft)] text-[var(--foreground)]">
@@ -121,10 +105,8 @@ export default async function RequestsPage({ searchParams }: Props) {
                   </div>
                   <CardDescription>
                     {getCountryName(req.toCountry)}
-                    {req.needType === "PARCEL" || !req.needType
-                      ? ` · ${formatKg(req.weightKg)}`
-                      : ""}{" "}
-                    · {urgencyLabel(locale, req.urgency)}
+                    {` · ${formatKg(req.weightKg)}`} ·{" "}
+                    {urgencyLabel(locale, req.urgency)}
                     {req.desiredDate
                       ? ` · ${t(locale, "desired_date")} ${formatDate(req.desiredDate)}`
                       : ""}
@@ -144,8 +126,7 @@ export default async function RequestsPage({ searchParams }: Props) {
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-2">
-                  {existing &&
-                  (req.needType === "PARCEL" || !req.needType) ? (
+                  {existing ? (
                     <Link
                       href={`/bookings/${existing.id}`}
                       className={buttonVariants()}
@@ -156,16 +137,6 @@ export default async function RequestsPage({ searchParams }: Props) {
                     <Link
                       href={`/requests/${req.id}`}
                       className={buttonVariants({ variant: "outline" })}
-                    >
-                      {t(locale, "details")}
-                    </Link>
-                  ) : req.needType === "JOB_SEEK" ||
-                    req.needType === "JOB_OFFER" ||
-                    req.needType === "SERVICE" ||
-                    req.needType === "PRODUCT" ? (
-                    <Link
-                      href={`/requests/${req.id}`}
-                      className={buttonVariants()}
                     >
                       {t(locale, "details")}
                     </Link>
