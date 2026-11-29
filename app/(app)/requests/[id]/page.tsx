@@ -23,7 +23,6 @@ import {
   jobExperienceLabel,
   jobSectorLabel,
 } from "@/lib/jobs-catalog";
-import { normalizeOrderNeedType } from "@/lib/order-need";
 import { RoutePreview } from "@/components/route-preview";
 import {
   parseRouteFromText,
@@ -259,32 +258,17 @@ export default function RequestDetailPage({
     return <p className="text-sm text-[var(--muted)]">{t("loading")}</p>;
   }
 
-  const needType = normalizeOrderNeedType(request.needType ?? "PARCEL");
+  const needType = "PARCEL" as const;
   const isOwner = Boolean(meId) && meId === request.userId;
   const showApply =
     meLoaded && Boolean(meId) && !isOwner && needType === "PARCEL";
-  const isJob = needType === "JOB_SEEK" || needType === "JOB_OFFER";
+  const isJob = false;
   const parcelRoute = parseRouteFromText(request.description);
   const fare = parseQuoteFromText(request.description);
 
-  const title = isJob
-    ? `${request.jobTitle || t("job_title")} · ${request.toCity}`
-    : needType === "SERVICE"
-      ? `${categoryLabel(request.serviceCategory || "", locale)} · ${request.toCity}`
-      : needType === "PRODUCT"
-        ? `${shopCategoryLabel(request.productCategory || "", locale)} · ${request.toCity}`
-        : routeLaneLabel(parcelRoute, request.fromCity, request.toCity);
+  const title = routeLaneLabel(parcelRoute, request.fromCity, request.toCity);
 
-  const needBadge =
-    needType === "SERVICE"
-      ? t("order_need_service")
-      : needType === "PRODUCT"
-        ? t("order_need_product")
-        : needType === "JOB_SEEK"
-          ? t("order_need_job_seek")
-          : needType === "JOB_OFFER"
-            ? t("order_need_job_offer")
-            : t("order_need_parcel");
+  const needBadge = t("order_need_parcel");
 
   const suggestedTitle =
     matchKind === "service"

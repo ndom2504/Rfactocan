@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   delayMinutes,
+  departureDelayMin,
   displayTrackingStatus,
   distanceToPolylineM,
+  pingIntervalMs,
   remainingKmTo,
   shouldAcceptPing,
 } from "./trip-tracking-geo";
@@ -76,5 +78,41 @@ test("delay and stale display", () => {
       now: new Date("2026-11-28T10:05:00Z"),
     }),
     "STALE"
+  );
+});
+
+test("late departure before start is DELAYED", () => {
+  const planned = new Date("2026-11-28T18:00:00Z");
+  const now = new Date("2026-11-28T18:20:00Z");
+  assert.equal(departureDelayMin(planned, now), 20);
+  assert.equal(
+    displayTrackingStatus({
+      dbStatus: "IDLE",
+      remainingKm: null,
+      delayMin: 0,
+      lastFixAt: null,
+      endedAt: null,
+      startedAt: null,
+      plannedDepartAt: planned,
+      now,
+    }),
+    "DELAYED"
+  );
+});
+
+test("idle ping interval is slower than moving", () => {
+  assert.ok(pingIntervalMs(0) > pingIntervalMs(12));
+});
+
+test("completed wins over delay", () => {
+  assert.equal(
+    displayTrackingStatus({
+      dbStatus: "EN_ROUTE",
+      remainingKm: 1,
+      delayMin: 40,
+      lastFixAt: new Date(),
+      endedAt: new Date(),
+    }),
+    "COMPLETED"
   );
 });

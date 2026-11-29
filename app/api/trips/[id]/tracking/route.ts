@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { isCourseMilestone } from "@/lib/trip-tracking";
 import {
   endTripTracking,
   getTrackingSnapshot,
   pingTripTracking,
+  recordTripMilestone,
   startTripTracking,
 } from "@/lib/trip-tracking-service";
 
 type Params = { params: Promise<{ id: string }> };
 
 const bodySchema = z.object({
-  action: z.enum(["start", "ping", "end"]).default("ping"),
+  action: z.enum(["start", "ping", "end", "milestone"]).default("ping"),
+  milestone: z.enum(["AT_PICKUP", "BOARDED"]).optional(),
   latitude: z.number().gte(-90).lte(90).optional(),
   longitude: z.number().gte(-180).lte(180).optional(),
   accuracyM: z.number().positive().max(50000).optional().nullable(),
@@ -82,6 +85,17 @@ export async function POST(request: Request, { params }: Params) {
           }
         : undefined;
     const result = await startTripTracking(id, session, ping);
+    if (result.error || !("snapshot" in result) || !result.snapshot) {
+      return fail(result.error);
+    }
+    return NextResponse.json(result.snapshot);
+  }
+  if (body.action === "milestone") {
+    const kind = body.milestone;
+    if (!kind || !isCourseMilestone(kind)) {
+      return NextResponse.json({ error: "Étape invalide" }, { status: 400 });
+    }
+    const result = await recordTripMilestone(id, session, kind);
     if (result.error || !("snapshot" in result) || !result.snapshot) {
       return fail(result.error);
     }

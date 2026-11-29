@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { captureEscrowOnDelivery } from "@/lib/complete-delivery";
+import { otpPhase } from "@/lib/handover";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
@@ -58,8 +60,13 @@ export async function GET(_request: Request, { params }: Params) {
       code: booking.handoverCode,
     },
     expired,
-    canConfirm: isTraveler && booking.status === "ACCEPTED" && !expired,
-    alreadyDone: booking.status !== "ACCEPTED" || Boolean(booking.handedOverAt),
+    canConfirm:
+      isTraveler &&
+      (booking.status === "ACCEPTED" || booking.status === "IN_TRANSIT") &&
+      !expired,
+    alreadyDone:
+      booking.status === "DELIVERED" ||
+      (booking.status === "HANDED_OVER" && !booking.handoverToken),
   });
 }
 
@@ -83,6 +90,7 @@ export async function POST(_request: Request, { params }: Params) {
         },
       },
       request: { select: { fromCity: true, toCity: true, weightKg: true } },
+      payment: { select: { status: true } },
     },
   });
 
@@ -94,11 +102,12 @@ export async function POST(_request: Request, { params }: Params) {
     session.role !== "ADMIN"
   ) {
     return NextResponse.json(
-      { error: "Seul le voyageur peut confirmer la remise via ce QR." },
+      { error: "Seul le voyageur peut confirmer via ce QR." },
       { status: 403 }
     );
   }
-  if (booking.status !== "ACCEPTED") {
+  const phase = otpPhase(booking.status);
+  if (!phase) {
     return NextResponse.json(
       { error: "Cette remise a déjà été traitée." },
       { status: 400 }
@@ -111,12 +120,35 @@ export async function POST(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "Ce QR a expiré." }, { status: 400 });
   }
 
+  if (phase === "delivery") {
+    const captured = await captureEscrowOnDelivery({
+      bookingId: booking.id,
+      paymentStatus: booking.payment?.status,
+    });
+    if (!captured.ok && captured.error === "capture_failed") {
+      return NextResponse.json(
+        {
+          error:
+            "Livraison enregistrée impossible : échec de la capture/transfert Stripe.",
+        },
+        { status: 502 }
+      );
+    }
+    if (!captured.ok) {
+      return NextResponse.json(
+        { error: "Le paiement n'est pas encore autorisé." },
+        { status: 400 }
+      );
+    }
+  }
+
+  const nextStatus = phase === "delivery" ? "DELIVERED" : "HANDED_OVER";
   const updated = await prisma.$transaction(async (tx) => {
     const result = await tx.booking.update({
       where: { id: booking.id },
       data: {
-        status: "HANDED_OVER",
-        handedOverAt: new Date(),
+        status: nextStatus,
+        ...(phase === "pickup" ? { handedOverAt: new Date() } : {}),
         handoverToken: null,
         handoverCode: null,
         handoverExpiresAt: null,
@@ -125,10 +157,10 @@ export async function POST(_request: Request, { params }: Params) {
     await recordBookingEvent(tx, {
       bookingId: booking.id,
       type: "STATUS",
-      status: "HANDED_OVER",
-      label: statusEventLabel("HANDED_OVER"),
+      status: nextStatus,
+      label: statusEventLabel(nextStatus),
       actorId: session.id,
-      meta: { via: "qr_scan" },
+      meta: { via: "qr_scan", phase },
     });
     return result;
   });
@@ -136,12 +168,12 @@ export async function POST(_request: Request, { params }: Params) {
   const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
   notifyUserBackground({
     userId: booking.senderId,
-    type: "handed_over",
-    title: "Colis remis",
+    type: phase === "delivery" ? "delivered" : "handed_over",
+    title: phase === "delivery" ? "Colis livré" : "Colis remis",
     body: `${session.displayName} a scanné le QR · ${route}`,
     href: `/bookings/${booking.id}`,
-    eventKey: `booking:${booking.id}:HANDED_OVER`,
+    eventKey: `booking:${booking.id}:${nextStatus}`,
   });
 
-  return NextResponse.json({ booking: updated });
+  return NextResponse.json({ booking: updated, phase });
 }

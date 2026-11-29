@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { TravelerSearch } from "@/components/traveler-search";
 import { RequestSearch } from "@/components/request-search";
-import { ServiceSearch } from "@/components/service-search";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/components/locale-provider";
 
-export type SearchMode = "voyageurs" | "colis" | "services";
+export type SearchMode = "voyageurs" | "colis";
 
 type Props = {
   /** Kept for compatibility — all marketplace modes are available. */
@@ -42,13 +41,11 @@ export function DashboardSearchHub(_props: Props) {
           >
             <option value="voyageurs">{t("publish_transport_cta")}</option>
             <option value="colis">{t("publish_ship_cta")}</option>
-            <option value="services">{t("publish_listing_cta")}</option>
           </Select>
         </div>
 
         {mode === "voyageurs" && <TravelerSearch hideHeading plain />}
         {mode === "colis" && <RequestSearch hideHeading plain />}
-        {mode === "services" && <ServiceSearch hideHeading plain />}
       </Card>
     </section>
   );

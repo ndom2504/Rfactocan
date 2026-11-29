@@ -61,3 +61,29 @@ export function canViewTripTracking(input: {
 export function etaDelayBucket(delayMin: number) {
   return String(Math.floor(delayMin / 15) * 15);
 }
+
+export const COURSE_MILESTONES = ["AT_PICKUP", "BOARDED"] as const;
+export type CourseMilestone = (typeof COURSE_MILESTONES)[number];
+
+export function isCourseMilestone(value: string): value is CourseMilestone {
+  return (COURSE_MILESTONES as readonly string[]).includes(value);
+}
+
+/** Course: arrived at pickup, then passenger boarded. Colis: arrived at pickup only. */
+export function canRecordMilestone(input: {
+  isOwner: boolean;
+  alreadyEnded: boolean;
+  kind: "course" | "colis";
+  milestone: CourseMilestone;
+  existingTypes: string[];
+}) {
+  if (!input.isOwner || input.alreadyEnded) return false;
+  if (input.milestone === "BOARDED" && input.kind !== "course") return false;
+  if (input.existingTypes.includes(input.milestone)) return false;
+  if (input.milestone === "BOARDED" && !input.existingTypes.includes("AT_PICKUP")) {
+    return false;
+  }
+  return true;
+}
+
+export const PING_RETENTION_DAYS = 7;

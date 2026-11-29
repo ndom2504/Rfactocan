@@ -1,38 +1,21 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
-import { createShopCheckout } from "@/lib/shop-payments";
+import { featureRetiredResponse } from "@/lib/feature-retired";
 
-const schema = z.object({
-  productId: z.string().min(1),
-  quantity: z.coerce.number().int().min(1).max(20).optional().default(1),
-});
+export function GET() {
+  return featureRetiredResponse();
+}
 
-export async function POST(request: Request) {
-  const session = await getSessionUser();
-  if (!session) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  }
+export function POST() {
+  return featureRetiredResponse();
+}
 
-  try {
-    const body = schema.parse(await request.json());
-    const result = await createShopCheckout({
-      productId: body.productId,
-      buyerId: session.id,
-      buyerEmail: session.email,
-      quantity: body.quantity,
-    });
-    return NextResponse.json(result);
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: error.issues[0]?.message ?? "Données invalides" },
-        { status: 400 }
-      );
-    }
-    const message =
-      error instanceof Error ? error.message : "Paiement impossible";
-    console.error("Shop checkout error:", error);
-    return NextResponse.json({ error: message }, { status: 400 });
-  }
+export function PUT() {
+  return featureRetiredResponse();
+}
+
+export function PATCH() {
+  return featureRetiredResponse();
+}
+
+export function DELETE() {
+  return featureRetiredResponse();
 }

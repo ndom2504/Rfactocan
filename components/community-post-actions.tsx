@@ -45,11 +45,8 @@ type Props = {
 };
 
 function deleteUrl(post: EditablePost): string | null {
-  if (post.id.startsWith("svc:")) {
-    return `/api/services/${post.id.slice(4)}`;
-  }
-  if (post.id.startsWith("shop-product:")) {
-    return `/api/shops/products/${post.id.slice("shop-product:".length)}`;
+  if (post.id.startsWith("svc:") || post.id.startsWith("shop-product:")) {
+    return null;
   }
   if (post.source === "post" || !post.source) {
     return `/api/community/posts/${post.id}`;

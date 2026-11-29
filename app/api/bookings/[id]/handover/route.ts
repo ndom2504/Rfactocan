@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { captureEscrowOnDelivery } from "@/lib/complete-delivery";
 import {
   generateHandoverCode,
   generateHandoverToken,
+  handoverCodesMatch,
   handoverConfirmUrl,
   handoverExpiry,
+  otpPhase,
 } from "@/lib/handover";
 import { notifyUser, notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -31,6 +34,7 @@ async function loadPartyBooking(id: string, userId: string, isAdmin: boolean) {
       },
       request: { select: { fromCity: true, toCity: true } },
       sender: { select: { displayName: true } },
+      payment: { select: { status: true } },
     },
   });
   if (!booking) return null;
@@ -58,10 +62,11 @@ export async function GET(_request: Request, { params }: Params) {
 
   const isSender = booking.senderId === session.id;
   const isTraveler = booking.trip.userId === session.id;
+  const phase = otpPhase(booking.status);
   const active =
-    booking.status === "ACCEPTED" &&
-    booking.handoverToken &&
-    booking.handoverExpiresAt &&
+    Boolean(phase) &&
+    Boolean(booking.handoverToken) &&
+    Boolean(booking.handoverExpiresAt) &&
     booking.handoverExpiresAt > new Date();
 
   let qrDataUrl: string | null = null;
@@ -77,11 +82,12 @@ export async function GET(_request: Request, { params }: Params) {
 
   return NextResponse.json({
     status: booking.status,
+    phase,
     isSender,
     isTraveler,
-    canGenerate: booking.status === "ACCEPTED" && (isSender || isTraveler),
+    canGenerate: Boolean(phase) && (isSender || isTraveler),
     canConfirmCode:
-      booking.status === "ACCEPTED" && (isTraveler || session.role === "ADMIN"),
+      Boolean(phase) && (isTraveler || session.role === "ADMIN"),
     handedOverAt: booking.handedOverAt,
     code: active ? booking.handoverCode : null,
     expiresAt: active ? booking.handoverExpiresAt : null,
@@ -117,10 +123,15 @@ export async function POST(request: Request, { params }: Params) {
     const isSender = booking.senderId === session.id;
     const isTraveler = booking.trip.userId === session.id;
 
+    const phase = otpPhase(booking.status);
+
     if (body.action === "generate") {
-      if (booking.status !== "ACCEPTED") {
+      if (!phase) {
         return NextResponse.json(
-          { error: "Le QR de remise est disponible après paiement confirmé." },
+          {
+            error:
+              "Le code est disponible à la remise (après paiement) ou à la livraison (colis en transit).",
+          },
           { status: 400 }
         );
       }
@@ -142,10 +153,13 @@ export async function POST(request: Request, { params }: Params) {
 
       await recordBookingEvent(prisma, {
         bookingId: id,
-        type: "HANDOVER_QR",
-        label: "QR de remise généré",
+        type: phase === "delivery" ? "DELIVERY_OTP" : "HANDOVER_QR",
+        label:
+          phase === "delivery"
+            ? "Code de livraison généré"
+            : "QR de remise généré",
         actorId: session.id,
-        meta: { expiresAt: expiresAt.toISOString() },
+        meta: { expiresAt: expiresAt.toISOString(), phase },
       });
 
       const confirmUrl = handoverConfirmUrl(token);
@@ -159,14 +173,16 @@ export async function POST(request: Request, { params }: Params) {
       const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
       notifyUserBackground({
         userId: otherId,
-        type: "handover_qr",
-        title: "QR de remise prêt",
+        type: phase === "delivery" ? "delivery_otp" : "handover_qr",
+        title:
+          phase === "delivery" ? "Code de livraison prêt" : "QR de remise prêt",
         body: `${session.displayName} · ${route}`,
         href: `/bookings/${id}`,
-        eventKey: `booking:${id}:HANDOVER_QR`,
+        eventKey: `booking:${id}:${phase === "delivery" ? "DELIVERY_OTP" : "HANDOVER_QR"}`,
       });
 
       return NextResponse.json({
+        phase,
         code: updated.handoverCode,
         expiresAt: updated.handoverExpiresAt,
         confirmUrl,
@@ -174,25 +190,28 @@ export async function POST(request: Request, { params }: Params) {
       });
     }
 
-    // confirm_code — traveler enters the code shown by sender
-    if (booking.status !== "ACCEPTED") {
+    if (!phase) {
       return NextResponse.json(
-        { error: "Cette réservation n'attend plus une remise." },
+        { error: "Cette réservation n'attend plus un code." },
         { status: 400 }
       );
     }
     if (!isTraveler && session.role !== "ADMIN") {
       return NextResponse.json(
-        { error: "Seul le voyageur confirme la remise via le code." },
+        {
+          error:
+            phase === "delivery"
+              ? "Seul le transporteur confirme la livraison via le code."
+              : "Seul le voyageur confirme la remise via le code.",
+        },
         { status: 403 }
       );
     }
-    const entered = (body.code ?? "").trim().toUpperCase();
     if (
       !booking.handoverCode ||
       !booking.handoverExpiresAt ||
       booking.handoverExpiresAt < new Date() ||
-      entered !== booking.handoverCode.toUpperCase()
+      !handoverCodesMatch(booking.handoverCode, body.code ?? "")
     ) {
       return NextResponse.json(
         { error: "Code invalide ou expiré." },
@@ -200,12 +219,35 @@ export async function POST(request: Request, { params }: Params) {
       );
     }
 
+    if (phase === "delivery") {
+      const captured = await captureEscrowOnDelivery({
+        bookingId: id,
+        paymentStatus: booking.payment?.status,
+      });
+      if (!captured.ok && captured.error === "capture_failed") {
+        return NextResponse.json(
+          {
+            error:
+              "Livraison enregistrée impossible : échec de la capture/transfert Stripe.",
+          },
+          { status: 502 }
+        );
+      }
+      if (!captured.ok) {
+        return NextResponse.json(
+          { error: "Le paiement n'est pas encore autorisé." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const nextStatus = phase === "delivery" ? "DELIVERED" : "HANDED_OVER";
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.booking.update({
         where: { id },
         data: {
-          status: "HANDED_OVER",
-          handedOverAt: new Date(),
+          status: nextStatus,
+          ...(phase === "pickup" ? { handedOverAt: new Date() } : {}),
           handoverToken: null,
           handoverCode: null,
           handoverExpiresAt: null,
@@ -214,10 +256,10 @@ export async function POST(request: Request, { params }: Params) {
       await recordBookingEvent(tx, {
         bookingId: id,
         type: "STATUS",
-        status: "HANDED_OVER",
-        label: statusEventLabel("HANDED_OVER"),
+        status: nextStatus,
+        label: statusEventLabel(nextStatus),
         actorId: session.id,
-        meta: { via: "qr_code" },
+        meta: { via: "otp", phase },
       });
       return result;
     });
@@ -225,14 +267,17 @@ export async function POST(request: Request, { params }: Params) {
     const route = `${bookingLane(booking).fromCity} → ${bookingLane(booking).toCity}`;
     notifyUserBackground({
       userId: booking.senderId,
-      type: "handed_over",
-      title: "Colis remis",
-      body: `${session.displayName} a confirmé la remise · ${route}`,
+      type: phase === "delivery" ? "delivered" : "handed_over",
+      title: phase === "delivery" ? "Colis livré" : "Colis remis",
+      body:
+        phase === "delivery"
+          ? `${session.displayName} a confirmé la livraison par code · ${route}`
+          : `${session.displayName} a confirmé la remise · ${route}`,
       href: `/bookings/${id}`,
-      eventKey: `booking:${id}:HANDED_OVER`,
+      eventKey: `booking:${id}:${nextStatus}`,
     });
 
-    return NextResponse.json({ booking: updated });
+    return NextResponse.json({ booking: updated, phase });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

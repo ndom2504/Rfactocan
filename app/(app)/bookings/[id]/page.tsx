@@ -602,30 +602,27 @@ export default function BookingDetailPage({
                     onConfirm={(status) => patchStatus(status)}
                   />
                 ) : null}
-                {booking.status === "ACCEPTED" ? (
+                {booking.status === "ACCEPTED" && !isTraveler ? (
                   <>
-                    {!isTraveler ? (
-                      <>
-                        <p className="text-sm font-medium">{t("next_pickup_title")}</p>
-                        <p className="text-xs text-[var(--muted)]">
-                          {t("next_pickup_hint_sender")}
-                        </p>
-                      </>
-                    ) : null}
-                    <HandoverQrPanel
-                      bookingId={id}
-                      onConfirmed={() => void load()}
-                    />
-                    {!isTraveler ? (
-                      <Button
-                        className="w-full"
-                        disabled={loading}
-                        onClick={() => patchStatus("HANDED_OVER")}
-                      >
-                        {t("handover_manual")}
-                      </Button>
-                    ) : null}
+                    <p className="text-sm font-medium">{t("next_pickup_title")}</p>
+                    <p className="text-xs text-[var(--muted)]">
+                      {t("next_pickup_hint_sender")}
+                    </p>
+                    <Button
+                      className="w-full"
+                      disabled={loading}
+                      onClick={() => patchStatus("HANDED_OVER")}
+                    >
+                      {t("handover_manual")}
+                    </Button>
                   </>
+                ) : null}
+                {booking.status === "ACCEPTED" ||
+                booking.status === "IN_TRANSIT" ? (
+                  <HandoverQrPanel
+                    bookingId={id}
+                    onConfirmed={() => void load()}
+                  />
                 ) : null}
                 {!isTraveler && booking.status === "IN_TRANSIT" ? (
                   <Button

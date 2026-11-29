@@ -667,22 +667,6 @@ function ProfileForm() {
         )}
 
       <Card>
-        <CardTitle>{t("meet_manage_title")}</CardTitle>
-        <CardDescription>{t("meet_manage_body")}</CardDescription>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/meet" className={buttonVariants()}>
-            {t("meet_edit_profile")}
-          </Link>
-          <Link
-            href="/community?kind=MEET"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            {t("meet_see_matches")}
-          </Link>
-        </div>
-      </Card>
-
-      <Card>
         <CardTitle>{t("profile_title")}</CardTitle>
         <CardDescription>
           {isPhonePlaceholderEmail(user.email)

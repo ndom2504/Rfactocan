@@ -119,16 +119,32 @@ export type LiveDisplayStatus =
   | "COMPLETED"
   | "STALE";
 
+export function departureDelayMin(plannedDepartAt: Date, now: Date) {
+  return Math.max(
+    0,
+    Math.round((now.getTime() - plannedDepartAt.getTime()) / 60_000)
+  );
+}
+
 export function displayTrackingStatus(input: {
   dbStatus: string;
   remainingKm: number | null;
   delayMin: number;
   lastFixAt: Date | null;
   endedAt: Date | null;
+  startedAt?: Date | null;
+  plannedDepartAt?: Date | null;
   now?: Date;
 }): LiveDisplayStatus {
   if (input.endedAt || input.dbStatus === "COMPLETED") return "COMPLETED";
   const now = input.now ?? new Date();
+  if (
+    !input.startedAt &&
+    input.plannedDepartAt &&
+    departureDelayMin(input.plannedDepartAt, now) >= DELAY_THRESHOLD_MIN
+  ) {
+    return "DELAYED";
+  }
   if (
     input.lastFixAt &&
     now.getTime() - input.lastFixAt.getTime() > STALE_AFTER_MS &&

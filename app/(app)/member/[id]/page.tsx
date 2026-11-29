@@ -168,10 +168,7 @@ export default function MemberProfilePage() {
 
   const { user, stats, connections, projects } = data;
   const emptyProjects =
-    projects.trips.length === 0 &&
-    projects.services.length === 0 &&
-    projects.shops.length === 0 &&
-    projects.parcels.length === 0;
+    projects.trips.length === 0 && projects.parcels.length === 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -317,34 +314,6 @@ export default function MemberProfilePage() {
                 <p className="text-xs text-[var(--muted)]">
                   {t("member_parcels")}
                   {parcel.desiredDate ? ` · ${formatDate(parcel.desiredDate)}` : ""}
-                </p>
-              </Link>
-            </li>
-          ))}
-          {projects.services.map((svc) => (
-            <li key={svc.id}>
-              <Link
-                href={`/services/listing/${svc.id}`}
-                className="block rounded-xl border border-[var(--border)] px-4 py-3 hover:bg-[var(--surface-2)]"
-              >
-                <p className="font-medium">{svc.title}</p>
-                <p className="text-xs text-[var(--muted)]">
-                  {t("member_services")}
-                  {svc.city ? ` · ${svc.city}` : ""}
-                </p>
-              </Link>
-            </li>
-          ))}
-          {projects.shops.map((shop) => (
-            <li key={shop.id}>
-              <Link
-                href={`/shops/${shop.id}`}
-                className="block rounded-xl border border-[var(--border)] px-4 py-3 hover:bg-[var(--surface-2)]"
-              >
-                <p className="font-medium">{shop.name}</p>
-                <p className="text-xs text-[var(--muted)]">
-                  {t("member_shops")}
-                  {shop.city ? ` · ${shop.city}` : ""}
                 </p>
               </Link>
             </li>

@@ -12,7 +12,9 @@ module.exports = function withIosBackgroundModes(config) {
       : [];
     cfg.modResults.UIBackgroundModes = [
       ...new Set(
-        modes.filter((mode) => mode !== "audio").concat("remote-notification")
+        modes
+          .filter((mode) => mode !== "audio")
+          .concat("remote-notification", "location")
       ),
     ];
     return cfg;

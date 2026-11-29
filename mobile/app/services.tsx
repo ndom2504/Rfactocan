@@ -1,16 +1,5 @@
-import { useRouter } from "expo-router";
-import { Screen, Title, Muted } from "@/components/ui";
-import { SearchServiceIntents } from "@/components/search-service-intents";
-import { useI18n } from "@/lib/i18n";
+import { Redirect } from "expo-router";
 
-export default function ServicesScreen() {
-  const { t } = useI18n();
-
-  return (
-    <Screen>
-      <Title>{t("services_title")}</Title>
-      <Muted>{t("services_subtitle")}</Muted>
-      <SearchServiceIntents />
-    </Screen>
-  );
+export default function RetiredScreen() {
+  return <Redirect href="/(tabs)" />;
 }

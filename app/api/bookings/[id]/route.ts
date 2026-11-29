@@ -28,6 +28,7 @@ import {
   resolvedAcceptStatus,
   shouldNotifyPayout,
 } from "@/lib/booking-transitions";
+import { captureEscrowOnDelivery } from "@/lib/complete-delivery";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -376,24 +377,20 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     if (nextStatus === "DELIVERED") {
-      if (isStripeConfigured() && booking.payment?.status === "AUTHORIZED") {
-        try {
-          await getPaymentProvider().captureAndTransfer(booking.id);
-        } catch (error) {
-          console.error(error);
-          return NextResponse.json(
-            {
-              error:
-                "Livraison enregistrée impossible : échec de la capture/transfert Stripe.",
-            },
-            { status: 502 }
-          );
-        }
-      } else if (
-        isStripeConfigured() &&
-        booking.payment &&
-        booking.payment.status !== "CAPTURED"
-      ) {
+      const captured = await captureEscrowOnDelivery({
+        bookingId: booking.id,
+        paymentStatus: booking.payment?.status,
+      });
+      if (!captured.ok && captured.error === "capture_failed") {
+        return NextResponse.json(
+          {
+            error:
+              "Livraison enregistrée impossible : échec de la capture/transfert Stripe.",
+          },
+          { status: 502 }
+        );
+      }
+      if (!captured.ok) {
         return NextResponse.json(
           { error: "Le paiement n'est pas encore autorisé." },
           { status: 400 }

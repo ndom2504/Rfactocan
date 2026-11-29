@@ -1,12 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { Suspense } from "react";
-import { NewServiceForm } from "@/components/new-service-form";
-
-export default function NewServiceFormPage() {
-  return (
-    <Suspense>
-      <NewServiceForm />
-    </Suspense>
-  );
+export default function RetiredPage() {
+  redirect("/dashboard");
 }

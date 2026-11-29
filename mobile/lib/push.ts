@@ -331,15 +331,12 @@ export function hrefToExpoRoute(href?: string | null): Href | null {
   if (request) return `/request/${request[1]}`;
   const community = /\/community\/([^/?#]+)/.exec(href);
   if (community) return `/community/${community[1]}`;
-  const service = /\/services\/listing\/([^/?#]+)/.exec(href);
-  if (service) return `/service/${service[1]}` as Href;
-  const servicePay = /\/service-payments\/([^/?#]+)/.exec(href);
-  if (servicePay) return `/service-payments/${servicePay[1]}` as Href;
-  const shopProduct = /\/shops\/product\/([^/?#]+)/.exec(href);
-  if (shopProduct) return `/shops/product/${shopProduct[1]}` as Href;
-  const shop = /\/shops\/([^/?#]+)/.exec(href);
-  if (shop && !["new", "orders", "search", "product"].includes(shop[1])) {
-    return `/shops/${shop[1]}` as Href;
+  if (
+    href.includes("/services") ||
+    href.includes("/shops") ||
+    href.includes("/service-payments")
+  ) {
+    return "/(tabs)" as Href;
   }
   if (href.includes("/ambassador") || href.includes("/herald")) {
     return "/herald" as Href;

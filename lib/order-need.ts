@@ -1,23 +1,15 @@
 /**
- * Client order / need types for the Commander form.
+ * Client order / need types. Commander n’accepte plus que les colis / courses.
  */
 
-export const ORDER_NEED_TYPES = [
-  "PARCEL",
-  "SERVICE",
-  "PRODUCT",
-  "JOB_SEEK",
-  "JOB_OFFER",
-] as const;
+export const ORDER_NEED_TYPES = ["PARCEL"] as const;
 export type OrderNeedTypeId = (typeof ORDER_NEED_TYPES)[number];
 
 export function isOrderNeedType(value: string): value is OrderNeedTypeId {
   return (ORDER_NEED_TYPES as readonly string[]).includes(value);
 }
 
-export function normalizeOrderNeedType(
-  value: unknown
-): OrderNeedTypeId {
+export function normalizeOrderNeedType(value: unknown): OrderNeedTypeId {
   if (typeof value === "string" && isOrderNeedType(value.toUpperCase())) {
     return value.toUpperCase() as OrderNeedTypeId;
   }

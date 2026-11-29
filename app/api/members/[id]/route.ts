@@ -124,7 +124,7 @@ export async function GET(_request: Request, { params }: Params) {
   }[] = [];
 
   try {
-    [trips, services, shops, parcels] = await Promise.all([
+    [trips, parcels] = await Promise.all([
     prisma.trip.findMany({
       where: {
         userId: user.id,
@@ -141,29 +141,6 @@ export async function GET(_request: Request, { params }: Params) {
         toCountry: true,
         departAt: true,
         arriveAt: true,
-      },
-    }),
-    prisma.serviceListing.findMany({
-      where: { userId: user.id, status: "OPEN" },
-      orderBy: { updatedAt: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        title: true,
-        city: true,
-        country: true,
-      },
-    }),
-    prisma.shop.findMany({
-      where: { userId: user.id, status: "OPEN" },
-      orderBy: { updatedAt: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        name: true,
-        city: true,
-        country: true,
-        category: true,
       },
     }),
     prisma.parcelRequest.findMany({
@@ -217,8 +194,8 @@ export async function GET(_request: Request, { params }: Params) {
       ratingAvg: user.ratingAvg,
       ratingCount: user.ratingCount,
       trips: trips.length,
-      services: services.length,
-      shops: shops.length,
+      services: 0,
+      shops: 0,
       parcels: parcels.length,
     },
     connections,

@@ -248,9 +248,9 @@ export function AmbassadorEarnPanel({
             {locale === "en" ? "Payouts / wallet" : "Portefeuille / retraits"}
           </Button>
         </Link>
-        <Link href="/services/new">
+        <Link href="/trips/new?lyft=colis">
           <Button type="button" variant="outline" size="sm">
-            {t("publish_service_cta")}
+            {t("home_colis_carry")}
           </Button>
         </Link>
       </div>

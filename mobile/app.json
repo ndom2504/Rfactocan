@@ -27,7 +27,8 @@
         "NSCameraUsageDescription": "Rfacto joint des photos aux messages et aux annonces.",
         "NSMicrophoneUsageDescription": "Rfacto enregistre des notes vocales et passe des appels dans Messages.",
         "NSLocationWhenInUseUsageDescription": "Rfacto utilise votre position pour le suivi GPS d’un trajet en cours et les alertes de proximité.",
-        "UIBackgroundModes": ["remote-notification"]
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Pendant un trajet ou une livraison active, Rfacto met à jour la position pour rassurer le client, même si l’écran est verrouillé. Le suivi s’arrête à l’arrivée.",
+        "UIBackgroundModes": ["remote-notification", "location"]
       },
       "config": {
         "usesNonExemptEncryption": false
@@ -50,7 +51,8 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
     "web": {
@@ -126,7 +128,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Rfacto utilise votre position pour le suivi GPS d’un trajet en cours et les alertes de proximité."
+          "locationWhenInUsePermission": "Rfacto utilise votre position pour le suivi GPS d’un trajet en cours et les alertes de proximité.",
+          "locationAlwaysAndWhenInUsePermission": "Pendant un trajet ou une livraison active, Rfacto met à jour la position pour rassurer le client, même si l’écran est verrouillé. Le suivi s’arrête à l’arrivée.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
         }
       ],
       "./plugins/with-ios-background-modes.js"

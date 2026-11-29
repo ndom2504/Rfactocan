@@ -11,6 +11,16 @@ export function generateHandoverCode(length = 6) {
   return code;
 }
 
+export function normalizeHandoverCode(raw: string) {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+export function handoverCodesMatch(stored: string, entered: string) {
+  const a = normalizeHandoverCode(stored);
+  const b = normalizeHandoverCode(entered);
+  return a.length >= 4 && a === b;
+}
+
 export function generateHandoverToken() {
   return randomBytes(24).toString("base64url");
 }
@@ -29,4 +39,13 @@ export function appBaseUrl() {
 
 export function handoverConfirmUrl(token: string) {
   return `${appBaseUrl()}/handover/${token}`;
+}
+
+/** Pickup OTP after payment; delivery OTP once the run has started. */
+export function otpPhase(
+  status: string
+): "pickup" | "delivery" | null {
+  if (status === "ACCEPTED") return "pickup";
+  if (status === "IN_TRANSIT") return "delivery";
+  return null;
 }

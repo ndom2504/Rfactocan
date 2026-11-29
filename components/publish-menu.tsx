@@ -7,9 +7,9 @@ import { useI18n } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
 
 const PUBLISH_LINKS = [
-  { href: "/services/new", labelKey: "dashboard_publish_service" as const },
-  { href: "/services", labelKey: "dashboard_search_service" as const },
-  { href: "/projects", labelKey: "my_projects_title" as const },
+  { href: "/trips/new?lyft=colis", labelKey: "home_colis_carry" as const },
+  { href: "/trips/new?lyft=course", labelKey: "home_course_driver" as const },
+  { href: "/requests/new?need=PARCEL", labelKey: "home_colis_send" as const },
 ];
 
 export function PublishMenu() {

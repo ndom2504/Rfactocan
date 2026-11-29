@@ -51,22 +51,13 @@ function listingHref(item: CommunityPost): Href | null {
   if (tripId) return `/trip/${tripId}`;
   const requestId = firstPathId(href, "/requests/");
   if (requestId) return `/request/${requestId}`;
-  const productId = firstPathId(href, "/shops/product/");
-  if (productId) return `/shops/product/${productId}`;
-  const shopId = firstPathId(href, "/shops/");
-  if (shopId && shopId !== "product" && shopId !== "category") {
-    return `/shops/${shopId}`;
+  if (href.startsWith("/shops") || href.startsWith("/services")) {
+    return "/(tabs)" as Href;
   }
   const communityId = firstPathId(href, "/community/");
   if (communityId) return `/community/${communityId}`;
-  const serviceListingId = firstPathId(href, "/services/listing/");
-  if (serviceListingId) return `/service/${serviceListingId}` as Href;
-  if (href.startsWith("/services")) return "/services";
   const memberId = firstPathId(href, "/member/");
   if (memberId) return `/member/${memberId}` as Href;
-  const meetUserId = firstPathId(href, "/meet/");
-  if (meetUserId) return `/meet/${meetUserId}` as Href;
-  if (href.startsWith("/meet")) return "/meet" as Href;
   if (href.includes("/ambassador") || href.startsWith("/herald")) {
     return "/herald" as Href;
   }
@@ -74,9 +65,10 @@ function listingHref(item: CommunityPost): Href | null {
   if (item.id.startsWith("trip:")) return `/trip/${item.id.slice(5)}`;
   if (item.id.startsWith("parcel:")) return `/request/${item.id.slice(7)}`;
   if (item.id.startsWith("job:")) return `/request/${item.id.slice(4)}`;
-  if (item.id.startsWith("shop:")) return `/shops/${item.id.slice(5)}`;
-  if (item.id.startsWith("svc:")) return `/service/${item.id.slice(4)}` as Href;
-  if (item.id.startsWith("meet:")) return `/meet/${item.id.slice(5)}` as Href;
+  if (item.id.startsWith("shop:") || item.id.startsWith("svc:")) {
+    return "/(tabs)" as Href;
+  }
+  if (item.id.startsWith("meet:")) return "/(tabs)" as Href;
   if (isNativeCommunityPostId(item.id)) return `/community/${item.id}`;
   return null;
 }
@@ -492,10 +484,8 @@ export default function CommunityScreen() {
 
   async function deletePost(item: CommunityPost) {
     let url: string | null = null;
-    if (item.id.startsWith("svc:")) {
-      url = `/api/services/${item.id.slice(4)}`;
-    } else if (item.id.startsWith("shop-product:")) {
-      url = `/api/shops/products/${item.id.slice("shop-product:".length)}`;
+    if (item.id.startsWith("svc:") || item.id.startsWith("shop-product:")) {
+      return;
     } else if (isNativeCommunityPostId(item.id)) {
       url = `/api/community/posts/${item.id}`;
     } else if (item.listing?.resource === "trip") {

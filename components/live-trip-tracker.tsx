@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { mapsPreviewPath } from "@/lib/route-geo";
+import { TrackingSosPanel } from "@/components/tracking-sos-panel";
 import { LIVE_STATUS_LABEL_FR } from "@/lib/trip-tracking-labels";
 
 export type LiveSnapshot = {
@@ -44,6 +45,11 @@ export type LiveSnapshot = {
   lastFixStale: boolean;
   passengerCount: number;
   parcelCount: number;
+  helpBookingId: string | null;
+  atPickup?: boolean;
+  boarded?: boolean;
+  canMarkAtPickup?: boolean;
+  canMarkBoarded?: boolean;
 };
 
 function clock(iso: string | null, locale: string) {
@@ -239,8 +245,42 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
             </dd>
           </div>
         </dl>
+        {data.lastFixStale ? (
+          <p className="mt-3 text-sm text-amber-800">
+            Signal GPS coupé ou trop ancien. Le chauffeur est relancé ; la
+            dernière position connue reste affichée.
+          </p>
+        ) : null}
         {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
+          {data.canMarkAtPickup ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void post({ action: "milestone", milestone: "AT_PICKUP" })
+              }
+            >
+              Arrivé au point de départ
+            </Button>
+          ) : null}
+          {data.canMarkBoarded ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void post({ action: "milestone", milestone: "BOARDED" })
+              }
+            >
+              Passager embarqué
+            </Button>
+          ) : null}
+          {data.atPickup ? (
+            <p className="w-full text-xs text-[var(--muted)]">
+              Point de départ : conducteur sur place
+              {data.boarded ? " · passager à bord" : ""}.
+            </p>
+          ) : null}
           {data.canStart ? (
             <Button disabled={busy} onClick={() => void start()}>
               Démarrer le trajet
@@ -261,6 +301,9 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
           >
             Messagerie
           </Link>
+        </div>
+        <div className="mt-4">
+          <TrackingSosPanel tripId={tripId} bookingId={data.helpBookingId} />
         </div>
       </Card>
     </div>

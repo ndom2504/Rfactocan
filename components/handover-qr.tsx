@@ -8,6 +8,7 @@ import { useI18n } from "@/components/locale-provider";
 
 type HandoverState = {
   status: string;
+  phase?: "pickup" | "delivery" | null;
   isSender: boolean;
   isTraveler: boolean;
   canGenerate: boolean;
@@ -83,31 +84,33 @@ export function HandoverQrPanel({ bookingId, onConfirmed }: Props) {
     );
   }
 
-  if (data.status === "HANDED_OVER" || data.handedOverAt) {
-    return (
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4">
-        <p className="text-sm font-medium text-[var(--foreground)]">
-          {t("handover_done")}
-        </p>
-        {data.handedOverAt && (
-          <p className="mt-1 text-xs text-[var(--muted)]">
-            {new Intl.DateTimeFormat(locale === "en" ? "en-CA" : "fr-CA", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            }).format(new Date(data.handedOverAt))}
+  if (data.status === "DELIVERED") return null;
+
+  if (data.status === "HANDED_OVER" || (data.handedOverAt && data.phase !== "delivery")) {
+    if (data.status !== "IN_TRANSIT") {
+      return (
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4">
+          <p className="text-sm font-medium text-[var(--foreground)]">
+            {t("handover_done")}
           </p>
-        )}
-      </div>
-    );
+        </div>
+      );
+    }
   }
 
-  if (data.status !== "ACCEPTED") return null;
+  if (data.phase !== "pickup" && data.phase !== "delivery") return null;
+
+  const delivery = data.phase === "delivery";
 
   return (
     <div className="mt-4 space-y-4 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4">
       <div>
-        <h3 className="font-medium">{t("handover_title")}</h3>
-        <p className="mt-1 text-sm text-[var(--muted)]">{t("handover_hint")}</p>
+        <h3 className="font-medium">
+          {delivery ? t("delivery_otp_title") : t("handover_title")}
+        </h3>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          {delivery ? t("delivery_otp_hint") : t("handover_hint")}
+        </p>
       </div>
 
       {data.isSender && (
@@ -141,7 +144,9 @@ export function HandoverQrPanel({ bookingId, onConfirmed }: Props) {
                   </p>
                 )}
                 <p className="text-xs text-[var(--muted)]">
-                  {t("handover_show_traveler")}
+                  {delivery
+                    ? t("delivery_otp_show_driver")
+                    : t("handover_show_traveler")}
                 </p>
                 <Button
                   type="button"
@@ -161,7 +166,9 @@ export function HandoverQrPanel({ bookingId, onConfirmed }: Props) {
       {data.isTraveler && (
         <div className="space-y-3">
           <p className="text-sm text-[var(--muted)]">
-            {t("handover_traveler_hint")}
+            {delivery
+              ? t("delivery_otp_traveler_hint")
+              : t("handover_traveler_hint")}
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1.5">

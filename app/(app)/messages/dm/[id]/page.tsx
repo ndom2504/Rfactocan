@@ -525,20 +525,8 @@ export default function DirectMessageChatPage() {
 
   useEffect(() => {
     setListingIdForPay(null);
-    if (thread?.lastContextType === "SERVICE" && thread.lastContextId) {
-      fetch(`/api/services/${thread.lastContextId}`)
-        .then(async (res) => {
-          if (!res.ok) return;
-          const data = await res.json();
-          const listing = data.listing;
-          if (!listing) return;
-          setListingIdForPay(listing.id);
-          setPayTitle((prev) => prev || listing.title || "");
-          if (listing.priceAmount != null) {
-            setPayAmount((prev) => prev || String(listing.priceAmount));
-          }
-        })
-        .catch(() => {});
+    if (thread?.lastContextType === "SERVICE") {
+      return;
     }
   }, [thread?.lastContextType, thread?.lastContextId]);
 

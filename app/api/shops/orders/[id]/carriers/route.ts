@@ -1,54 +1,21 @@
-import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
-import {
-  findDeliveryCarriers,
-  loadShopOrderForDeliveryAccess,
-} from "@/lib/shop-order-delivery";
+import { featureRetiredResponse } from "@/lib/feature-retired";
 
-type Ctx = { params: Promise<{ id: string }> };
+export function GET() {
+  return featureRetiredResponse();
+}
 
-export async function GET(_request: Request, context: Ctx) {
-  const session = await getSessionUser();
-  if (!session) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  }
+export function POST() {
+  return featureRetiredResponse();
+}
 
-  const { id } = await context.params;
-  const access = await loadShopOrderForDeliveryAccess(
-    id,
-    session.id,
-    session.role
-  );
+export function PUT() {
+  return featureRetiredResponse();
+}
 
-  if (!access) {
-    return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
-  }
-  if (access.forbidden || !access.order) {
-    return NextResponse.json({ error: "Interdit" }, { status: 403 });
-  }
+export function PATCH() {
+  return featureRetiredResponse();
+}
 
-  const order = access.order;
-  const toCountry = order.deliveryToCountry;
-  const toCity = order.deliveryToCity;
-  if (!toCountry || !toCity) {
-    return NextResponse.json(
-      { error: "Destination de livraison non définie." },
-      { status: 400 }
-    );
-  }
-
-  const carriers = await findDeliveryCarriers({
-    viewerId: session.id,
-    fromCountry: order.shop.country,
-    fromCity: order.shop.city,
-    toCountry,
-    toCity,
-    weightKg: 1,
-  });
-
-  return NextResponse.json({
-    from: { country: order.shop.country, city: order.shop.city },
-    to: { country: toCountry, city: toCity },
-    ...carriers,
-  });
+export function DELETE() {
+  return featureRetiredResponse();
 }

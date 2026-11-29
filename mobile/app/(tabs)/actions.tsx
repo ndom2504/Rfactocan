@@ -12,9 +12,7 @@ export default function ActionsScreen() {
     <Screen>
       <ScrollView>
         <Title>Publier</Title>
-        <Muted>
-          Transporter un colis, expédier un besoin, ou publier un service.
-        </Muted>
+        <Muted>Publier une course ou un colis.</Muted>
         <Card>
           <Text style={{ fontWeight: "700", marginBottom: 8 }}>Publier</Text>
           <Button
@@ -25,26 +23,6 @@ export default function ActionsScreen() {
             label="Expédier"
             variant="outline"
             onPress={() => router.push("/request/new")}
-          />
-          <Button
-            label="Boutiques"
-            variant="outline"
-            onPress={() => router.push("/(tabs)/shops")}
-          />
-          <Button
-            label="Créer une boutique"
-            variant="outline"
-            onPress={() => router.push("/shops/new" as Href)}
-          />
-          <Button
-            label="Mes projets"
-            variant="outline"
-            onPress={() => router.push("/projects" as Href)}
-          />
-          <Button
-            label="Rencontre"
-            variant="outline"
-            onPress={() => router.push("/meet" as Href)}
           />
           <Button
             label="Héraut Réseau"

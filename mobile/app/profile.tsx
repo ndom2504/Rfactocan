@@ -377,7 +377,6 @@ export default function ProfileScreen() {
         />
 
         <View style={{ marginTop: 12, gap: 8 }}>
-          <Button label={t("meet_edit_profile")} onPress={() => router.push("/meet" as Href)} />
           <Button
             label={t("browse_trips")}
             variant="outline"
@@ -389,19 +388,9 @@ export default function ProfileScreen() {
             onPress={() => router.push("/(tabs)/requests")}
           />
           <Button
-            label={t("browse_shops")}
-            variant="outline"
-            onPress={() => router.push("/(tabs)/shops")}
-          />
-          <Button
-            label={t("shops_orders")}
-            variant="outline"
-            onPress={() => router.push("/shops/orders")}
-          />
-          <Button
             label={t("my_projects_title")}
             variant="outline"
-            onPress={() => router.push("/projects" as Href)}
+            onPress={() => router.push("/(tabs)" as Href)}
           />
           <Button
             label={

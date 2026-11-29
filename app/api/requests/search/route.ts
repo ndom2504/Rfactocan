@@ -6,9 +6,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 
 /**
- * Quick open-request search for dashboard.
- * - Clients / colis: needType=PARCEL (default)
- * - Emplois: needType=JOB (JOB_SEEK + JOB_OFFER)
+ * Recherche des demandes colis / course ouvertes.
  */
 export async function GET(request: Request) {
   const session = await getSessionUser();
@@ -22,36 +20,9 @@ export async function GET(request: Request) {
   const city = (searchParams.get("city") ?? "").trim();
   const region = (searchParams.get("region") ?? "").trim();
   const date = (searchParams.get("date") ?? "").trim();
-  const needTypeParam = (searchParams.get("needType") ?? "PARCEL").trim().toUpperCase();
   const limit = Math.min(Number(searchParams.get("limit") ?? 20) || 20, 50);
 
-  let needTypeFilter: Prisma.ParcelRequestWhereInput["needType"];
-  if (needTypeParam === "JOB" || needTypeParam === "JOBS") {
-    needTypeFilter = { in: ["JOB_SEEK", "JOB_OFFER"] };
-  } else if (
-    needTypeParam === "JOB_SEEK" ||
-    needTypeParam === "JOB_OFFER" ||
-    needTypeParam === "PARCEL" ||
-    needTypeParam === "SERVICE" ||
-    needTypeParam === "PRODUCT"
-  ) {
-    needTypeFilter = needTypeParam as
-      | "JOB_SEEK"
-      | "JOB_OFFER"
-      | "PARCEL"
-      | "SERVICE"
-      | "PRODUCT";
-  } else if (needTypeParam === "ALL") {
-    needTypeFilter = undefined;
-  } else {
-    needTypeFilter = "PARCEL";
-  }
-
-  const isJobSearch =
-    needTypeParam === "JOB" ||
-    needTypeParam === "JOBS" ||
-    needTypeParam === "JOB_SEEK" ||
-    needTypeParam === "JOB_OFFER";
+  const needTypeFilter: Prisma.ParcelRequestWhereInput["needType"] = "PARCEL";
 
   const regionCodes = region ? countryCodesForRegion(region) : [];
 
@@ -102,28 +73,6 @@ export async function GET(request: Request) {
               { fromCountry: { contains: q, mode: "insensitive" } },
               { toCountry: { contains: q, mode: "insensitive" } },
               { description: { contains: q, mode: "insensitive" } },
-              ...(isJobSearch
-                ? [
-                    {
-                      jobTitle: {
-                        contains: q,
-                        mode: "insensitive" as const,
-                      },
-                    },
-                    {
-                      jobSector: {
-                        contains: q,
-                        mode: "insensitive" as const,
-                      },
-                    },
-                    {
-                      jobDiploma: {
-                        contains: q,
-                        mode: "insensitive" as const,
-                      },
-                    },
-                  ]
-                : []),
             ],
           }
         : {}),

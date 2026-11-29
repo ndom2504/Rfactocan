@@ -1714,6 +1714,12 @@ const dict = {
     accept_ask_payment: "Accepter (demander paiement)",
     refuse: "Refuser",
     handed_over: "Colis remis",
+    delivery_otp_title: "Code de livraison",
+    delivery_otp_hint:
+      "Le destinataire montre ce code au chauffeur. Le chauffeur le saisit pour confirmer la réception et libérer le paiement.",
+    delivery_otp_show_driver: "Montrez ce code au chauffeur à l’arrivée.",
+    delivery_otp_traveler_hint:
+      "Demandez le code au destinataire, puis confirmez la livraison.",
     handover_title: "Remise du colis (QR)",
     handover_hint:
       "L'expéditeur affiche le QR. Le voyageur le scanne ou saisit le code pour confirmer la prise en charge.",
@@ -3655,6 +3661,12 @@ const dict = {
     accept_ask_payment: "Accept (request payment)",
     refuse: "Decline",
     handed_over: "Parcel handed over",
+    delivery_otp_title: "Delivery code",
+    delivery_otp_hint:
+      "The recipient shows this code to the driver. The driver enters it to confirm receipt and release payment.",
+    delivery_otp_show_driver: "Show this code to the driver on arrival.",
+    delivery_otp_traveler_hint:
+      "Ask the recipient for the code, then confirm delivery.",
     handover_title: "Parcel handover (QR)",
     handover_hint:
       "The sender shows the QR. The traveler scans it or enters the code to confirm pickup.",

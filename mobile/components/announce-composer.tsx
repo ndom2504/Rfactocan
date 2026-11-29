@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Chip, ChipRow } from "@/components/chip";
-import { PublishServiceIntents } from "@/components/publish-service-intents";
 import { Button, ErrorText, Field, Muted, Title } from "@/components/ui";
 import { TripForm } from "@/components/trip-form";
 import { api, mediaUrl, uploadFile } from "@/lib/api";

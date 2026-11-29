@@ -3,18 +3,24 @@ import { mapboxAccessToken } from "@/lib/mapbox-server";
 import { notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { parseRouteFromText, type RoutePath } from "@/lib/route-geo";
+import { pickSosBookingId } from "@/lib/tracking-sos";
 import {
   canDriverStartTracking,
+  canRecordMilestone,
   canViewTripTracking,
   etaDelayBucket,
+  isCourseMilestone,
+  PING_RETENTION_DAYS,
   trackingHref,
   tripTrackingEventKey,
+  type CourseMilestone,
 } from "@/lib/trip-tracking";
 import {
   ARRIVING_KM,
   DELAY_THRESHOLD_MIN,
   DEVIATION_M,
   delayMinutes,
+  departureDelayMin,
   displayTrackingStatus,
   distanceToPolylineM,
   etaFromRemaining,
@@ -59,7 +65,11 @@ async function loadTrip(tripId: string) {
           avatarUrl: true,
         },
       },
-      tracking: true,
+      tracking: {
+        include: {
+          events: { select: { type: true }, take: 80 },
+        },
+      },
       bookings: {
         select: {
           ...BOOKING_SELECT,
@@ -180,28 +190,59 @@ export async function getTrackingSnapshot(
     (b) => b.requestId && ["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(b.status)
   ).length;
 
-  const display = row
-    ? displayTrackingStatus({
-        dbStatus: row.status,
-        remainingKm: row.remainingKm,
-        delayMin: row.delayMin,
-        lastFixAt: row.lastFixAt,
-        endedAt: row.endedAt,
-      })
-    : "AWAITING_DEPARTURE";
+  const display = displayTrackingStatus({
+    dbStatus: row?.status ?? "IDLE",
+    remainingKm: row?.remainingKm ?? null,
+    delayMin: row?.delayMin ?? 0,
+    lastFixAt: row?.lastFixAt ?? null,
+    endedAt: row?.endedAt ?? null,
+    startedAt: row?.startedAt ?? null,
+    plannedDepartAt: trip.departAt,
+  });
 
   const stale =
     display === "STALE" && row?.lastFixAt
       ? row.lastFixAt.toISOString()
       : null;
 
+  notifyLateDeparture(
+    tripId,
+    trip.bookings.map((b) => b.senderId),
+    trip.userId,
+    trip.departAt,
+    row?.startedAt
+  );
+
+  if (display === "STALE" && row) {
+    const hour = (row.lastFixAt ?? new Date()).toISOString().slice(0, 13);
+    const eventKey = tripTrackingEventKey(tripId, "STALE", hour);
+    notifyParties(
+      tripId,
+      trip.bookings.map((b) => b.senderId),
+      trip.userId,
+      {
+        type: "trip_tracking_stale",
+        title: "Suivi temporairement indisponible",
+        body: "La dernière position GPS n’est plus à jour. Ce n’est pas une position actuelle.",
+        eventKey,
+      }
+    );
+  }
+
+  const eventTypes = row?.events?.map((e) => e.type) ?? [];
+  const kind: "course" | "colis" =
+    parcelCount &&
+    !trip.bookings.some(
+      (b) => !b.requestId && ["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(b.status)
+    )
+      ? "colis"
+      : "course";
+
   return {
     error: null,
     snapshot: {
       tripId: trip.id,
-      kind: parcelCount && !trip.bookings.some((b) => !b.requestId && ["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(b.status))
-        ? "colis"
-        : "course",
+      kind,
       status: display,
       canStart: canStart && (!row || !row.startedAt || display === "AWAITING_DEPARTURE"),
       canPing:
@@ -233,8 +274,52 @@ export async function getTrackingSnapshot(
       lastFixStale: Boolean(stale),
       passengerCount: liveCount,
       parcelCount,
+      helpBookingId: pickSosBookingId({
+        userId: session.id,
+        tripUserId: trip.userId,
+        bookings: trip.bookings,
+      }),
+      atPickup: eventTypes.includes("AT_PICKUP"),
+      boarded: eventTypes.includes("BOARDED"),
+      canMarkAtPickup: canRecordMilestone({
+        isOwner,
+        alreadyEnded: Boolean(row?.endedAt),
+        kind,
+        milestone: "AT_PICKUP",
+        existingTypes: eventTypes,
+      }),
+      canMarkBoarded: canRecordMilestone({
+        isOwner,
+        alreadyEnded: Boolean(row?.endedAt),
+        kind,
+        milestone: "BOARDED",
+        existingTypes: eventTypes,
+      }),
     },
   };
+}
+
+function notifyLateDeparture(
+  tripId: string,
+  senderIds: string[],
+  driverId: string,
+  plannedDepartAt: Date,
+  startedAt: Date | null | undefined
+) {
+  if (startedAt) return;
+  const lateMin = departureDelayMin(plannedDepartAt, new Date());
+  if (lateMin < DELAY_THRESHOLD_MIN) return;
+  const eventKey = tripTrackingEventKey(
+    tripId,
+    "DEPARTURE_DELAY",
+    etaDelayBucket(lateMin)
+  );
+  notifyParties(tripId, senderIds, driverId, {
+    type: "trip_tracking_depart_delay",
+    title: "Départ en retard",
+    body: `Le départ accuse environ ${lateMin} min de retard. L’heure d’arrivée sera actualisée au démarrage.`,
+    eventKey,
+  });
 }
 
 export async function startTripTracking(
@@ -412,6 +497,13 @@ export async function pingTripTracking(
     }),
   ]);
 
+  const cutoff = new Date(
+    Date.now() - PING_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  );
+  await prisma.tripTrackingPing.deleteMany({
+    where: { trackingId: row.id, recordedAt: { lt: cutoff } },
+  });
+
   if (status === "ARRIVING") {
     const eventKey = await recordEvent({
       trackingId: row.id,
@@ -476,6 +568,84 @@ export async function pingTripTracking(
   }
 
   return getTrackingSnapshot(tripId, { id: session.id, role: "SENDER" });
+}
+
+export async function recordTripMilestone(
+  tripId: string,
+  session: { id: string; role: string },
+  milestone: CourseMilestone
+) {
+  const trip = await loadTrip(tripId);
+  if (!trip) return { error: "not_found" as const };
+  if (trip.userId !== session.id && session.role !== "ADMIN") {
+    return { error: "forbidden" as const };
+  }
+  const parcelCount = trip.bookings.filter(
+    (b) => b.requestId && ["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(b.status)
+  ).length;
+  const kind: "course" | "colis" =
+    parcelCount &&
+    !trip.bookings.some(
+      (b) => !b.requestId && ["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(b.status)
+    )
+      ? "colis"
+      : "course";
+  const existingTypes = trip.tracking?.events?.map((e) => e.type) ?? [];
+  if (
+    !canRecordMilestone({
+      isOwner: true,
+      alreadyEnded: Boolean(trip.tracking?.endedAt),
+      kind,
+      milestone,
+      existingTypes,
+    })
+  ) {
+    return { error: "invalid" as const };
+  }
+
+  let trackingId = trip.tracking?.id;
+  if (!trackingId) {
+    const created = await prisma.tripTracking.create({
+      data: {
+        tripId,
+        status: "AWAITING_DEPARTURE",
+        plannedDepartAt: trip.departAt,
+        plannedArriveAt: trip.arriveAt,
+      },
+    });
+    trackingId = created.id;
+  }
+
+  const labels: Record<CourseMilestone, string> = {
+    AT_PICKUP: "Conducteur arrivé au point de départ",
+    BOARDED: "Passager embarqué",
+  };
+  const eventKey = await recordEvent({
+    trackingId,
+    tripId,
+    type: milestone,
+    label: labels[milestone],
+  });
+  if (eventKey) {
+    notifyParties(
+      tripId,
+      trip.bookings.map((b) => b.senderId),
+      trip.userId,
+      {
+        type:
+          milestone === "AT_PICKUP"
+            ? "trip_tracking_at_pickup"
+            : "trip_tracking_boarded",
+        title: labels[milestone],
+        body:
+          milestone === "AT_PICKUP"
+            ? `${trip.fromCity} : le conducteur est sur place.`
+            : `Le trajet ${trip.fromCity} → ${trip.toCity} peut démarrer.`,
+        eventKey,
+      }
+    );
+  }
+  return getTrackingSnapshot(tripId, session);
 }
 
 export async function endTripTracking(

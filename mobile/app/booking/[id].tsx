@@ -452,8 +452,11 @@ export default function BookingDetailScreen() {
     ["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(booking.status) &&
     (isSender || isTraveler);
   const canGenerateHandover =
-    booking.status === "ACCEPTED" && (isSender || isTraveler);
-  const canConfirmHandover = booking.status === "ACCEPTED" && isTraveler;
+    (booking.status === "ACCEPTED" || booking.status === "IN_TRANSIT") &&
+    (isSender || isTraveler);
+  const canConfirmHandover =
+    (booking.status === "ACCEPTED" || booking.status === "IN_TRANSIT") &&
+    isTraveler;
 
   return (
     <Screen style={{ paddingBottom: 0 }}>
@@ -609,7 +612,9 @@ export default function BookingDetailScreen() {
                 <ErrorText>{cancelledMsg}</ErrorText>
               ) : null}
 
-              {booking.status === "ACCEPTED" && (isSender || isTraveler) ? (
+              {(booking.status === "ACCEPTED" ||
+                booking.status === "IN_TRANSIT") &&
+              (isSender || isTraveler) ? (
                 <Card>
                   <Text
                     style={{
@@ -618,7 +623,9 @@ export default function BookingDetailScreen() {
                       marginBottom: 8,
                     }}
                   >
-                    {t("booking_handover")}
+                    {booking.status === "IN_TRANSIT"
+                      ? "Code de livraison"
+                      : t("booking_handover")}
                   </Text>
                   {handover?.qrDataUrl ? (
                     <Image
