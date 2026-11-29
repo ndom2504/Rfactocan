@@ -121,3 +121,30 @@ export function parseQuoteFromText(
     category: map.category || undefined,
   };
 }
+
+function positiveInt(...values: Array<number | null | undefined>) {
+  const n = values
+    .map((v) => Math.round(Number(v)))
+    .filter((v) => Number.isFinite(v) && v > 0);
+  return n.length ? Math.max(...n) : 1;
+}
+
+export function publicClientPriceAmount(
+  fare: QuoteBreakdown | null,
+  opts?: { kind?: QuoteKind; seatsOffered?: number | null }
+) {
+  if (!fare) return null;
+  const kind = opts?.kind ?? "colis";
+  if (kind !== "course") return fare.clientPays;
+  const seats = positiveInt(
+    opts?.seatsOffered,
+    fare.listedSeats,
+    fare.units
+  );
+  const listed = Number(fare.perSeatClient || fare.listedUnitPrice || 0);
+  const total = Number(fare.clientPays);
+  if (listed > 0 && total > 0 && listed <= total * 0.8 + 0.05) {
+    return listed;
+  }
+  return total / seats;
+}

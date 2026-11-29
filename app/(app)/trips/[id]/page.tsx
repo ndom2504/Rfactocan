@@ -16,16 +16,12 @@ import { formatDate, formatKg, formatMoney } from "@/lib/utils";
 import { getCountryName } from "@/lib/corridors";
 import { transportModeLabel, transportTypeLabel } from "@/lib/transport";
 import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
+import { publicListingNotes } from "@/lib/encoded-notes";
 import { negotiationLabel } from "@/lib/negotiation";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
 import { RoutePreview } from "@/components/route-preview";
-import {
-  parseRouteFromText,
-  routeLaneLabel,
-  stripRouteText,
-} from "@/lib/route-geo";
-import { stripLyftText } from "@/lib/lyft";
-import { parseQuoteFromText, stripQuoteText } from "@/lib/quote";
+import { parseRouteFromText, routeLaneLabel } from "@/lib/route-geo";
+import { parseQuoteFromText } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { BookSeatsPanel } from "@/components/book-seats-panel";
 import { lyftFromTripNotes } from "@/lib/lyft";
@@ -74,11 +70,9 @@ export default async function TripDetailPage({ params }: Props) {
     discussionCount,
     locale,
   });
-  const { vehicle, commercial, userNotes } = parseCarrierFromNotes(trip.notes);
+  const { vehicle, commercial } = parseCarrierFromNotes(trip.notes);
   const route = parseRouteFromText(trip.notes);
-  const visibleNotes = stripQuoteText(
-    stripRouteText(stripLyftText(userNotes))
-  );
+  const { notes: visibleNotes } = publicListingNotes(trip.notes);
   const fare = parseQuoteFromText(trip.notes);
   const isCourse = lyftFromTripNotes(trip.notes).kind === "course";
   let seatsRemaining = 0;

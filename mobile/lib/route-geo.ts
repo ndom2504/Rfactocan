@@ -75,6 +75,64 @@ export function encodeNotesWithRoute(
   return rest ? `${block}\n${rest}` : block;
 }
 
+export function mapsPreviewPath(route: Pick<RoutePath, "from" | "to">): string {
+  const q = new URLSearchParams({
+    fromLng: String(route.from.lng),
+    fromLat: String(route.from.lat),
+    toLng: String(route.to.lng),
+    toLat: String(route.to.lat),
+  });
+  return `/api/maps/preview?${q.toString()}`;
+}
+
+export function parseRouteFromText(
+  text: string | null | undefined
+): RoutePath | null {
+  const raw = (text ?? "").trim();
+  const start = raw.indexOf(MARKER);
+  if (start < 0) return null;
+  const afterStart = start + MARKER.length;
+  const end = raw.indexOf(MARKER, afterStart);
+  if (end < 0) return null;
+  const map: Record<string, string> = {};
+  for (const line of raw.slice(afterStart, end).split("\n")) {
+    const i = line.indexOf("=");
+    if (i > 0) map[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  const fromLng = Number(map.fromLng);
+  const fromLat = Number(map.fromLat);
+  const toLng = Number(map.toLng);
+  const toLat = Number(map.toLat);
+  if (
+    !map.fromAddress ||
+    !map.toAddress ||
+    !Number.isFinite(fromLng) ||
+    !Number.isFinite(fromLat) ||
+    !Number.isFinite(toLng) ||
+    !Number.isFinite(toLat)
+  ) {
+    return null;
+  }
+  return {
+    from: {
+      address: map.fromAddress,
+      city: map.fromCity || map.fromAddress,
+      country: (map.fromCountry || "CA").toUpperCase().slice(0, 2),
+      lng: fromLng,
+      lat: fromLat,
+    },
+    to: {
+      address: map.toAddress,
+      city: map.toCity || map.toAddress,
+      country: (map.toCountry || "CA").toUpperCase().slice(0, 2),
+      lng: toLng,
+      lat: toLat,
+    },
+    distanceKm: map.distanceKm ? Number(map.distanceKm) : undefined,
+    durationMin: map.durationMin ? Number(map.durationMin) : undefined,
+  };
+}
+
 export function stripRouteText(text: string | null | undefined): string {
   const raw = (text ?? "").trim();
   if (!raw) return "";

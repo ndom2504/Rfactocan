@@ -1,12 +1,11 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
-import { api, mediaUrl } from "@/lib/api";
+import { api, getToken, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import {
-  Badge,
   Button,
   Card,
   ErrorText,
@@ -17,6 +16,10 @@ import {
 import { colors } from "@/lib/theme";
 import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
 import { transportModeLabel, transportTypeLabel } from "@/lib/transport";
+import { publicListingNotes } from "@/lib/encoded-notes";
+import { parseQuoteFromText, publicClientPriceAmount } from "@/lib/quote";
+import { mapsPreviewPath, parseRouteFromText } from "@/lib/route-geo";
+import { formatDriveDuration } from "@/lib/community";
 
 type Trip = {
   id: string;
@@ -73,6 +76,27 @@ export default function TripDetailScreen() {
     () => parseCarrierFromNotes(trip?.notes),
     [trip?.notes]
   );
+  const route = useMemo(
+    () => parseRouteFromText(trip?.notes),
+    [trip?.notes]
+  );
+  const fare = useMemo(() => parseQuoteFromText(trip?.notes), [trip?.notes]);
+  const humanNotes = useMemo(
+    () => publicListingNotes(trip?.notes ?? ""),
+    [trip?.notes]
+  );
+  const [mapHeaders, setMapHeaders] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!route) return;
+    void getToken().then((token) => {
+      if (!token) return;
+      const bearer = `Bearer ${token}`;
+      setMapHeaders({
+        Authorization: bearer,
+        "X-Rfacto-Authorization": bearer,
+      });
+    });
+  }, [route]);
 
   if (loading) {
     return (
@@ -90,30 +114,77 @@ export default function TripDetailScreen() {
     );
   }
 
+  const isCourse = trip.lyftKind === "course";
+  const lane =
+    route?.from.address && route.to.address
+      ? `${route.from.address} → ${route.to.address}`
+      : `${trip.fromCity} → ${trip.toCity}`;
+  const seats = trip.seatsOffered ?? trip.weightKg;
+  const clientPrice = publicClientPriceAmount(fare, {
+    kind: isCourse ? "course" : "colis",
+    seatsOffered: seats,
+  });
+  const mapUrl = route ? mediaUrl(mapsPreviewPath(route)) : null;
+
   return (
     <Screen>
       <ScrollView>
-        <Title>
-          {trip.fromCity} → {trip.toCity}
-        </Title>
-        <Muted>
-          {trip.fromCountry} → {trip.toCountry}
-        </Muted>
+        <Title>{lane}</Title>
         <Card>
-          <Muted>Départ : {formatDate(trip.departAt)}</Muted>
+          <Muted>
+            {isCourse ? t("community_kind_ride") : t("community_kind_parcel")}
+            {trip.departAt ? ` · ${formatDate(trip.departAt)}` : ""}
+          </Muted>
+          {mapUrl ? (
+            <Image
+              source={{
+                uri: mapUrl,
+                headers: mapHeaders,
+              }}
+              style={{
+                width: "100%",
+                height: 160,
+                borderRadius: 12,
+                marginTop: 10,
+              }}
+              resizeMode="cover"
+            />
+          ) : null}
+          {route?.distanceKm != null ? (
+            <Muted>
+              {route.distanceKm} km
+              {route.durationMin
+                ? ` · ${formatDriveDuration(route.durationMin)}`
+                : ""}
+            </Muted>
+          ) : null}
           <Muted>
             {transportModeLabel(trip.transportMode, locale)}
             {trip.transportType
               ? ` · ${transportTypeLabel(trip.transportMode, trip.transportType, locale)}`
               : ""}
           </Muted>
-          <Muted>Poids dispo : {trip.weightKg} kg</Muted>
+          {isCourse ? (
+            <Muted>
+              {trip.seatsRemaining != null
+                ? t("book_seats_remaining").replace(
+                    "{n}",
+                    String(trip.seatsRemaining)
+                  )
+                : `${trip.weightKg} ${t("lyft_seats").toLowerCase()}`}
+            </Muted>
+          ) : (
+            <Muted>{trip.weightKg} kg</Muted>
+          )}
+          {clientPrice != null ? (
+            <Muted>
+              {formatMoney(clientPrice, trip.currency || fare?.currency || "CAD")}
+              {isCourse ? ` ${t("course_card_per_seat")}` : ""}
+            </Muted>
+          ) : null}
           <Muted>
-            Prix :{" "}
-            {formatMoney(trip.pricePerKgCad, trip.currency || "CAD")}/kg
+            {isCourse ? "Chauffeur" : "Voyageur"} : {trip.user.displayName}
           </Muted>
-          <Muted>Voyageur : {trip.user.displayName}</Muted>
-          <Badge>{trip.status}</Badge>
         </Card>
         {carrier.vehicle ? (
           <Card>
@@ -158,13 +229,23 @@ export default function TripDetailScreen() {
             </Muted>
           </Card>
         ) : null}
-        <Card>
-          <Text style={{ fontWeight: "700", color: colors.foreground }}>
-            {t("accepted_goods")}
-          </Text>
-          <Muted>{trip.acceptedGoods}</Muted>
-          {carrier.userNotes ? <Muted>{carrier.userNotes}</Muted> : null}
-        </Card>
+        {humanNotes ||
+        (trip.acceptedGoods &&
+          trip.acceptedGoods.trim() &&
+          trip.acceptedGoods.trim().toLowerCase() !== "passagers") ? (
+          <Card>
+            {trip.acceptedGoods &&
+            trip.acceptedGoods.trim().toLowerCase() !== "passagers" ? (
+              <>
+                <Text style={{ fontWeight: "700", color: colors.foreground }}>
+                  {t("accepted_goods")}
+                </Text>
+                <Muted>{publicListingNotes(trip.acceptedGoods)}</Muted>
+              </>
+            ) : null}
+            {humanNotes ? <Muted>{humanNotes}</Muted> : null}
+          </Card>
+        ) : null}
         <ErrorText>{error}</ErrorText>
         {user?.id === trip.userId ? (
           <>
