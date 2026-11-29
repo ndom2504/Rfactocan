@@ -542,8 +542,10 @@ export function CommunityFeed() {
             const lyft = isLyftCard(post);
             const courseCard = Boolean(
               lyft &&
-                post.listing?.kind === "course" &&
-                post.listing.resource === "trip"
+                post.listing &&
+                (post.listing.kind === "colis" ||
+                  (post.listing.kind === "course" &&
+                    post.listing.resource === "trip"))
             );
             const mapUrl =
               (post.attachments ?? []).find(

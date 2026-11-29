@@ -23,10 +23,9 @@ import {
 } from "@/lib/route-geo";
 import {
   parseQuoteFromText,
-  type QuoteBreakdown,
+  publicClientPriceLabel,
 } from "@/lib/quote";
 import { lyftCardBody, publicListingNotes } from "@/lib/encoded-notes";
-import { formatMoney } from "@/lib/utils";
 import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
 import { toReadableMediaUrl } from "@/lib/storage";
 import {
@@ -47,19 +46,6 @@ import {
   communitySourceKey,
   parseCommunityFeedId,
 } from "@/lib/community-source";
-
-function fareLineForViewer(
-  fare: QuoteBreakdown | null,
-  opts: { isAdmin: boolean; perspective: "partner" | "client" }
-) {
-  if (!fare) return null;
-  if (opts.isAdmin) {
-    return `${fare.clientPays} · ${fare.partnerEarns} · Rfacto ${fare.rfactoFee} ${fare.currency}`;
-  }
-  const amount =
-    opts.perspective === "partner" ? fare.partnerEarns : fare.clientPays;
-  return formatMoney(amount, fare.currency);
-}
 
 type FeedAuthor = {
   id: string;
@@ -313,9 +299,9 @@ export async function GET(request: Request) {
           meta.kind === "course"
             ? `${trip.weightKg} place(s)`
             : `${trip.weightKg} kg`,
-        fareLine: fareLineForViewer(fare, {
-          isAdmin: session.role === "ADMIN",
-          perspective: trip.userId === session.id ? "partner" : "client",
+        fareLine: publicClientPriceLabel(fare, {
+          kind: meta.kind,
+          seatsOffered: meta.kind === "course" ? trip.weightKg : null,
         }),
         notes: notes || trip.acceptedGoods || "",
       }),
@@ -338,9 +324,9 @@ export async function GET(request: Request) {
         departAt: trip.departAt,
         distanceKm: route?.distanceKm ?? null,
         durationMin: route?.durationMin ?? null,
-        priceLabel: fareLineForViewer(fare, {
-          isAdmin: session.role === "ADMIN",
-          perspective: trip.userId === session.id ? "partner" : "client",
+        priceLabel: publicClientPriceLabel(fare, {
+          kind: meta.kind,
+          seatsOffered: meta.kind === "course" ? trip.weightKg : null,
         }),
         vehicleLabel:
           parseCarrierFromNotes(trip.notes).commercial?.company?.trim() || null,
@@ -399,9 +385,9 @@ export async function GET(request: Request) {
           meta.kind === "course"
             ? `${parcel.weightKg} place(s)`
             : `${parcel.weightKg} kg`,
-        fareLine: fareLineForViewer(fare, {
-          isAdmin: session.role === "ADMIN",
-          perspective: parcel.userId === session.id ? "client" : "partner",
+        fareLine: publicClientPriceLabel(fare, {
+          kind: meta.kind,
+          seatsOffered: meta.kind === "course" ? parcel.weightKg : null,
         }),
         notes,
       }),
@@ -423,9 +409,9 @@ export async function GET(request: Request) {
         departAt: parcel.desiredDate ?? parcel.createdAt,
         distanceKm: route?.distanceKm ?? null,
         durationMin: route?.durationMin ?? null,
-        priceLabel: fareLineForViewer(fare, {
-          isAdmin: session.role === "ADMIN",
-          perspective: parcel.userId === session.id ? "client" : "partner",
+        priceLabel: publicClientPriceLabel(fare, {
+          kind: meta.kind,
+          seatsOffered: meta.kind === "course" ? parcel.weightKg : null,
         }),
         guests: listingGuests(
           parcel.bookings.map((row) => ({

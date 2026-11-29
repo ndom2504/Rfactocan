@@ -1,6 +1,7 @@
 import type { MoneyCurrency } from "@/lib/currency";
 import { DEFAULT_PRICING } from "@/lib/pricing-config";
 import { quoteWithConfig } from "@/lib/pricing";
+import { formatMoney } from "@/lib/utils";
 
 export type QuoteKind = "colis" | "course";
 export type QuoteCarrier = "particulier" | "commercial";
@@ -128,4 +129,26 @@ export function parseQuoteFromText(
     extras: Number(map.extras) || 0,
     category: map.category || undefined,
   };
+}
+
+/** Community listings: what the client pays for one seat, never driver net or Rfacto fee. */
+export function publicClientPriceLabel(
+  fare: QuoteBreakdown | null,
+  opts?: { kind?: QuoteKind; seatsOffered?: number | null }
+) {
+  if (!fare) return null;
+  const kind = opts?.kind ?? "colis";
+  if (kind === "course") {
+    const seats = Math.max(
+      1,
+      Math.round(opts?.seatsOffered || fare.listedSeats || fare.units || 1)
+    );
+    const listed = fare.listedUnitPrice || fare.perSeatClient || 0;
+    const total = fare.clientPays;
+    const listedIsTotal =
+      seats > 1 && listed > 0 && Math.abs(listed - total) < 0.05;
+    const perSeat = listed > 0 && !listedIsTotal ? listed : total / seats;
+    return formatMoney(perSeat, fare.currency);
+  }
+  return formatMoney(fare.clientPays, fare.currency);
 }

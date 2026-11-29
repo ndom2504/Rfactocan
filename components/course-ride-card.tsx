@@ -29,7 +29,7 @@ function corridorTitle(
   if (fromCity?.trim() && toCity?.trim()) {
     return `${fromCity.trim()} → ${toCity.trim()}`;
   }
-  return (fallback ?? "").replace(/^Lyft course[^·]*·\s*/i, "").trim();
+  return (fallback ?? "").replace(/^Lyft (course|colis)[^·]*·\s*/i, "").trim();
 }
 
 export function CourseRideCard({
@@ -54,6 +54,7 @@ export function CourseRideCard({
   ownerMenu?: ReactNode;
 }) {
   const { t } = useI18n();
+  const colis = listing.kind === "colis";
   const lane = corridorTitle(fromCity, toCity, title);
   const duration = formatDriveDuration(listing.durationMin);
   const left = listingSeatsLeft(listing);
@@ -63,18 +64,34 @@ export function CourseRideCard({
       : left === 1
         ? t("course_card_seats_one")
         : t("course_card_seats_left").replace("{n}", String(left));
-  const vehicleBits = [listing.vehicleLabel, seats].filter(Boolean);
+  const colisBits = [
+    listing.parcelCategory === "small"
+      ? t("listing_cat_small")
+      : listing.parcelCategory === "medium"
+        ? t("listing_cat_medium")
+        : listing.parcelCategory === "large"
+          ? t("listing_cat_large")
+          : "",
+    listing.capacityKg != null
+      ? t("listing_capacity").replace("{kg}", String(listing.capacityKg))
+      : "",
+  ];
+  const vehicleBits = colis
+    ? colisBits.filter(Boolean)
+    : [listing.vehicleLabel, seats].filter(Boolean);
   const cta = communityListingCta({
     isOwner,
     listingKind: listing.kind,
-    feedKind: "RIDE",
+    feedKind: colis ? "PARCEL" : "RIDE",
   });
   const ctaLabel =
     cta === "manage"
       ? t("community_cta_manage")
-      : listing.status === "full"
-        ? t("listing_status_full")
-        : t("community_cta_book_seat");
+      : cta === "carry_parcel"
+        ? t("community_cta_carry")
+        : listing.status === "full"
+          ? t("listing_status_full")
+          : t("community_cta_book_seat");
   const canBook = Boolean(href) && (isOwner || listing.status !== "full");
 
   return (
@@ -89,7 +106,7 @@ export function CourseRideCard({
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-[#e7f6e4] px-3 py-1 text-sm font-semibold text-[#2f7a3a]">
-            {t("community_kind_ride")}
+            {t(colis ? "community_kind_parcel" : "community_kind_ride")}
           </span>
           {ownerMenu}
         </div>
@@ -141,7 +158,7 @@ export function CourseRideCard({
             {listing.priceLabel ?? "—"}
           </p>
           <p className="text-xs font-medium text-[#2f7a3a]">
-            {t("course_card_per_seat")}
+            {t(colis ? "course_card_client_price" : "course_card_per_seat")}
           </p>
         </div>
       </div>

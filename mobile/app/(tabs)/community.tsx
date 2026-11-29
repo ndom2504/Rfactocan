@@ -761,8 +761,10 @@ export default function CommunityScreen() {
           const lyft = isLyftCard(item);
           const courseCard = Boolean(
             lyft &&
-              item.listing?.kind === "course" &&
-              item.listing.resource === "trip"
+              item.listing &&
+              (item.listing.kind === "colis" ||
+                (item.listing.kind === "course" &&
+                  item.listing.resource === "trip"))
           );
           const mapUrl =
             (item.attachments ?? []).find(

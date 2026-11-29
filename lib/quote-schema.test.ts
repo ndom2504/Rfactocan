@@ -4,6 +4,7 @@ import { quoteWithConfig } from "./pricing";
 import { DEFAULT_PRICING } from "./pricing-config";
 import { quoteRequestSchema } from "./quote-schema";
 import { fareSnapshotFromJson } from "./booking-lane";
+import { publicClientPriceLabel, type QuoteBreakdown } from "./quote";
 
 describe("POST /api/quote contract", () => {
   it("accepts the 815 km course payload the client sends", () => {
@@ -53,5 +54,48 @@ describe("POST /api/quote contract", () => {
     const parsed = fareSnapshotFromJson(stored);
     assert.equal(parsed?.partnerEarns, 12.34);
     assert.equal(parsed?.clientPays, 20);
+  });
+});
+
+describe("publicClientPriceLabel", () => {
+  const fare: QuoteBreakdown = {
+    currency: "CAD",
+    clientPays: 93.85,
+    partnerEarns: 75.1,
+    rfactoFee: 18.75,
+    takeRate: 0.2,
+    listedUnitPrice: 31.28,
+    units: 3,
+    minApplied: false,
+  };
+
+  it("shows only the client per-seat price, not driver net or Rfacto fee", () => {
+    const label = publicClientPriceLabel(fare, {
+      kind: "course",
+      seatsOffered: 3,
+    });
+    assert.ok(label);
+    assert.equal(label!.includes("75"), false);
+    assert.equal(label!.includes("18,75") || label!.includes("18.75"), false);
+    assert.equal(label!.includes("93"), false);
+  });
+
+  it("splits a total stored as listedUnitPrice across offered seats", () => {
+    const label = publicClientPriceLabel(
+      { ...fare, listedUnitPrice: 93.85 },
+      { kind: "course", seatsOffered: 3 }
+    );
+    assert.ok(label);
+    assert.equal(label!.includes("93"), false);
+  });
+
+  it("shows the client parcel price without driver net or Rfacto fee", () => {
+    const label = publicClientPriceLabel(
+      { ...fare, listedUnitPrice: 93.85, units: 1 },
+      { kind: "colis" }
+    );
+    assert.ok(label);
+    assert.equal(label!.includes("75"), false);
+    assert.equal(label!.includes("18,75") || label!.includes("18.75"), false);
   });
 });
