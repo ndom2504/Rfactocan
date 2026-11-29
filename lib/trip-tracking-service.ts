@@ -9,11 +9,13 @@ import {
   canRecordMilestone,
   canViewTripTracking,
   etaDelayBucket,
+  isValidTrackingFix,
   PING_RETENTION_DAYS,
   trackingHref,
   tripTrackingEventKey,
   type CourseMilestone,
 } from "@/lib/trip-tracking";
+import { buildTrackingTrust } from "@/lib/trip-tracking-trust";
 import {
   ARRIVING_KM,
   DELAY_THRESHOLD_MIN,
@@ -237,6 +239,9 @@ export async function getTrackingSnapshot(
       ? "colis"
       : "course";
 
+  const viewerBooking =
+    trip.bookings.find((b) => b.senderId === session.id) ?? null;
+
   return {
     error: null,
     snapshot: {
@@ -294,6 +299,27 @@ export async function getTrackingSnapshot(
         milestone: "BOARDED",
         existingTypes: eventTypes,
       }),
+      viewerBookingStatus: viewerBooking?.status ?? null,
+      trust: buildTrackingTrust({
+        kind,
+        status: display,
+        bookingStatus: viewerBooking?.status ?? null,
+        driverName: trip.user.displayName,
+        lastLat: row?.lastLat ?? null,
+        lastLng: row?.lastLng ?? null,
+        lastFixAt: row?.lastFixAt?.toISOString() ?? null,
+        lastFixStale: Boolean(stale),
+        remainingKm: row?.remainingKm ?? null,
+        remainingMin: row?.remainingMin ?? null,
+        etaAt: row?.etaAt?.toISOString() ?? null,
+        delayMin: row?.delayMin ?? 0,
+        plannedDepartAt: trip.departAt.toISOString(),
+        plannedArriveAt: trip.arriveAt?.toISOString() ?? null,
+        startedAt: row?.startedAt?.toISOString() ?? null,
+        endedAt: row?.endedAt?.toISOString() ?? null,
+        atPickup: eventTypes.includes("AT_PICKUP"),
+        boarded: eventTypes.includes("BOARDED"),
+      }),
     },
   };
 }
@@ -340,12 +366,15 @@ export async function startTripTracking(
   if (trip.tracking?.startedAt && !trip.tracking.endedAt) {
     return { error: "already_started" as const };
   }
+  if (!isValidTrackingFix(ping ?? {})) {
+    return { error: "gps_required" as const };
+  }
 
   const route = parseRouteFromText(trip.notes);
   const line = await fetchRouteLine(route);
   const now = new Date();
-  const lat = ping?.latitude ?? route?.from.lat ?? null;
-  const lng = ping?.longitude ?? route?.from.lng ?? null;
+  const lat = ping!.latitude;
+  const lng = ping!.longitude;
   let remainingKm: number | null = null;
   let remainingMin: number | null = null;
   let etaAt: Date | null = trip.arriveAt;

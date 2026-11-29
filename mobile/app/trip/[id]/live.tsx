@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,9 +13,22 @@ import {
 import { InteractiveRouteMap } from "@/components/interactive-route-map";
 import { Button, ErrorText, Screen } from "@/components/ui";
 import { api } from "@/lib/api";
-import { isExpoGo } from "@/lib/push";
+import {
+  ensureBackgroundTracking,
+  getGpsCollectorState,
+  readValidFix,
+  stopBackgroundTracking,
+  subscribeGpsCollector,
+  type GpsCollectorStatus,
+} from "@/lib/background-location-task";
 import { colors } from "@/lib/theme";
-import { LIVE_STATUS_LABEL_FR } from "@/lib/trip-tracking-labels";
+import { TrackingTrustCard } from "@/components/tracking-trust-card";
+import {
+  LIVE_STATUS_LABEL_EN,
+  LIVE_STATUS_LABEL_FR,
+} from "@/lib/trip-tracking-labels";
+import type { TrackingTrust } from "@/lib/trip-tracking-trust";
+import { useI18n } from "@/lib/i18n";
 import {
   emergencyDialHref,
   formatSosDetails,
@@ -60,6 +73,7 @@ type LiveSnapshot = {
   boarded?: boolean;
   canMarkAtPickup?: boolean;
   canMarkBoarded?: boolean;
+  trust?: TrackingTrust;
 };
 
 function clock(iso: string | null) {
@@ -70,15 +84,36 @@ function clock(iso: string | null) {
   });
 }
 
+const COLLECTOR_LABEL_FR: Record<GpsCollectorStatus, string> = {
+  ready: "GPS prêt",
+  permission_denied: "Permission manquante",
+  unavailable: "GPS indisponible",
+  active: "Suivi actif",
+  sync_pending: "Synchronisation en attente",
+  interrupted: "Suivi interrompu",
+  expo_go: "Build natif requis (pas Expo Go)",
+};
+
+const COLLECTOR_LABEL_EN: Record<GpsCollectorStatus, string> = {
+  ready: "GPS ready",
+  permission_denied: "Permission missing",
+  unavailable: "GPS unavailable",
+  active: "Tracking active",
+  sync_pending: "Waiting to sync",
+  interrupted: "Tracking interrupted",
+  expo_go: "Native build required (not Expo Go)",
+};
+
 export default function TripLiveScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { locale } = useI18n();
   const [data, setData] = useState<LiveSnapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
   const [sosDetails, setSosDetails] = useState("");
-  const watchRef = useRef<{ remove: () => void } | null>(null);
+  const [collector, setCollector] = useState(getGpsCollectorState);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -98,7 +133,7 @@ export default function TripLiveScreen() {
   }, [load]);
 
   async function post(body: Record<string, unknown>) {
-    if (!id) return;
+    if (!id) return false;
     setBusy(true);
     try {
       const snap = await api<LiveSnapshot>(`/api/trips/${id}/tracking`, {
@@ -107,83 +142,48 @@ export default function TripLiveScreen() {
       });
       setData(snap);
       setError("");
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  async function readFix() {
-    const Location = await import("expo-location");
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (perm.status !== "granted") throw new Error("Permission GPS refusée");
-    return Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-  }
-
   async function start() {
     try {
-      const pos = await readFix();
-      await post({
+      const pos = await readValidFix();
+      const ok = await post({
         action: "start",
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
         accuracyM: pos.coords.accuracy,
+        recordedAt: new Date(pos.timestamp || Date.now()).toISOString(),
       });
+      if (ok && id) await ensureBackgroundTracking(id);
     } catch (e) {
       Alert.alert(
         "GPS",
         e instanceof Error ? e.message : "Position indisponible"
       );
-      await post({ action: "start" });
     }
   }
 
   useEffect(() => {
-    if (!id || !data?.canPing || isExpoGo()) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const Location = await import("expo-location");
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.status !== "granted" || cancelled) return;
-        try {
-          await Location.requestBackgroundPermissionsAsync();
-        } catch {
-          /* iOS / Play may deny; foreground watch still runs */
-        }
-        watchRef.current = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 10000,
-            distanceInterval: 40,
-          },
-          (pos) => {
-            void api(`/api/trips/${id}/tracking`, {
-              method: "POST",
-              body: JSON.stringify({
-                action: "ping",
-                latitude: pos.coords.latitude,
-                longitude: pos.coords.longitude,
-                accuracyM: pos.coords.accuracy,
-                heading: pos.coords.heading,
-                speedMps: pos.coords.speed,
-              }),
-            }).catch(() => {});
-          }
-        );
-      } catch {
-        /* ignore */
-      }
-    })();
-    return () => {
-      cancelled = true;
-      watchRef.current?.remove();
-      watchRef.current = null;
-    };
-  }, [data?.canPing, id]);
+    return subscribeGpsCollector(setCollector);
+  }, []);
+
+  useEffect(() => {
+    if (!id || !data) return;
+    if (data.canPing) {
+      void ensureBackgroundTracking(id);
+      return;
+    }
+    if (getGpsCollectorState().tripId === id) {
+      void stopBackgroundTracking();
+    }
+  }, [data?.canPing, id, data]);
 
   if (!data && !error) {
     return (
@@ -202,7 +202,9 @@ export default function TripLiveScreen() {
             to={data.to}
             coordinates={data.coordinates}
             live={
-              data.lastLng != null && data.lastLat != null
+              data.lastLng != null &&
+              data.lastLat != null &&
+              !data.lastFixStale
                 ? { lng: data.lastLng, lat: data.lastLat }
                 : null
             }
@@ -220,6 +222,34 @@ export default function TripLiveScreen() {
           </View>
         )}
         <View style={{ padding: 16, gap: 10 }}>
+          {(data?.canStart || data?.canPing || data?.canEnd) && (
+            <Text
+              style={{
+                fontSize: 13,
+                color:
+                  collector.status === "active"
+                    ? colors.accent
+                    : collector.status === "sync_pending"
+                      ? "#b45309"
+                      : collector.status === "interrupted" ||
+                          collector.status === "permission_denied" ||
+                          collector.status === "unavailable" ||
+                          collector.status === "expo_go"
+                        ? "#b91c1c"
+                        : colors.muted,
+              }}
+            >
+              {(locale.toLowerCase().startsWith("en")
+                ? COLLECTOR_LABEL_EN
+                : COLLECTOR_LABEL_FR)[collector.status]}
+              {collector.queued
+                ? locale.toLowerCase().startsWith("en")
+                  ? ` · ${collector.queued} point(s) waiting`
+                  : ` · ${collector.queued} point(s) en attente`
+                : ""}
+              {collector.lastError ? ` · ${collector.lastError}` : ""}
+            </Text>
+          )}
           <Text
             style={{
               fontSize: 12,
@@ -229,7 +259,9 @@ export default function TripLiveScreen() {
               textTransform: "uppercase",
             }}
           >
-            {LIVE_STATUS_LABEL_FR[data?.status ?? ""] ?? data?.status}
+            {(locale.toLowerCase().startsWith("en")
+              ? LIVE_STATUS_LABEL_EN
+              : LIVE_STATUS_LABEL_FR)[data?.status ?? ""] ?? data?.status}
           </Text>
           <Text style={{ fontSize: 22, fontWeight: "800", color: colors.foreground }}>
             {data?.fromCity} → {data?.toCity}
@@ -259,6 +291,9 @@ export default function TripLiveScreen() {
             </Text>
           ) : null}
           {error ? <ErrorText>{error}</ErrorText> : null}
+          {data?.trust ? (
+            <TrackingTrustCard trust={data.trust} locale={locale} />
+          ) : null}
           {data?.canMarkAtPickup ? (
             <Button
               disabled={busy}
@@ -297,7 +332,12 @@ export default function TripLiveScreen() {
               disabled={busy}
               variant="outline"
               label="Terminer le suivi"
-              onPress={() => void post({ action: "end" })}
+              onPress={() => {
+                void (async () => {
+                  const ok = await post({ action: "end" });
+                  if (ok) await stopBackgroundTracking();
+                })();
+              }}
             />
           ) : null}
           <Button

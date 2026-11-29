@@ -4,6 +4,7 @@ import {
   canDriverStartTracking,
   canRecordMilestone,
   canViewTripTracking,
+  isValidTrackingFix,
   PING_RETENTION_DAYS,
   tripTrackingEventKey,
 } from "./trip-tracking";
@@ -158,6 +159,22 @@ test("colis can mark arrived at pickup but not boarded", () => {
 
 test("ping retention is seven days", () => {
   assert.equal(PING_RETENTION_DAYS, 7);
+});
+
+test("tracking cannot start without a real GPS fix", () => {
+  assert.equal(isValidTrackingFix({}), false);
+  assert.equal(
+    isValidTrackingFix({ latitude: 0, longitude: 0, accuracyM: 8 }),
+    false
+  );
+  assert.equal(
+    isValidTrackingFix({ latitude: 45.5, longitude: -73.6, accuracyM: 5000 }),
+    false
+  );
+  assert.equal(
+    isValidTrackingFix({ latitude: 45.5, longitude: -73.6, accuracyM: 18 }),
+    true
+  );
 });
 
 test("course and colis stay split: mixed live trip can start", () => {

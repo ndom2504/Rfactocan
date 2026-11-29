@@ -42,6 +42,16 @@ function fail(error: string | null | undefined) {
   if (error === "already_started") {
     return NextResponse.json({ error: "Le suivi est déjà actif." }, { status: 409 });
   }
+  if (error === "gps_required") {
+    return NextResponse.json(
+      {
+        error:
+          "Une position GPS valide est requise pour démarrer le suivi. Activez la localisation et réessayez.",
+        code: "gps_required",
+      },
+      { status: 400 }
+    );
+  }
   if (error === "not_active") {
     return NextResponse.json(
       { error: "Aucun suivi GPS actif sur ce trajet." },

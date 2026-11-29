@@ -32,7 +32,12 @@ import {
 } from "@/lib/fare-offer";
 import { publicListingNotes } from "@/lib/encoded-notes";
 import { DriverNavigatePanel } from "@/components/driver-navigate-panel";
+import { TrackingTrustCard } from "@/components/tracking-trust-card";
 import { colors } from "@/lib/theme";
+import {
+  buildTrackingTrust,
+  type TrackingTrust,
+} from "@/lib/trip-tracking-trust";
 
 type Message = {
   id: string;
@@ -127,6 +132,7 @@ export default function BookingDetailScreen() {
   const typingPingAt = useRef(0);
   const typingIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tracking, setTracking] = useState<Tracking | null>(null);
+  const [liveTrust, setLiveTrust] = useState<TrackingTrust | null>(null);
   const [handover, setHandover] = useState<Handover | null>(null);
   const [draft, setDraft] = useState("");
   const [handoverCode, setHandoverCode] = useState("");
@@ -172,6 +178,21 @@ export default function BookingDetailScreen() {
       if (msgData.currency) setFareCurrency(msgData.currency);
       setTracking(trackingData);
       setHandover(handoverData);
+      const tripId = bookingData.booking.trip.id;
+      const liveOk = [
+        "ACCEPTED",
+        "HANDED_OVER",
+        "IN_TRANSIT",
+        "DELIVERED",
+      ].includes(bookingData.booking.status);
+      if (tripId && liveOk) {
+        const live = await api<{ trust?: TrackingTrust }>(
+          `/api/trips/${tripId}/tracking`
+        ).catch(() => null);
+        setLiveTrust(live?.trust ?? null);
+      } else {
+        setLiveTrust(null);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
     } finally {
@@ -530,6 +551,34 @@ export default function BookingDetailScreen() {
                   </Text>
                 ) : null}
               </Card>
+
+              {(() => {
+                const trust =
+                  liveTrust ??
+                  buildTrackingTrust({
+                    kind: booking.isSeat ? "course" : "colis",
+                    status: "AWAITING_DEPARTURE",
+                    bookingStatus: booking.status,
+                    driverName: booking.trip.user.displayName,
+                    lastLat: null,
+                    lastLng: null,
+                    lastFixAt: null,
+                    lastFixStale: false,
+                    remainingKm: null,
+                    remainingMin: null,
+                    etaAt: null,
+                    delayMin: 0,
+                    plannedDepartAt: booking.trip.departAt,
+                    plannedArriveAt: null,
+                    startedAt: null,
+                    endedAt: null,
+                  });
+                return (
+                  <Card>
+                    <TrackingTrustCard trust={trust} locale={locale} />
+                  </Card>
+                );
+              })()}
 
               {tracking?.steps?.length ? (
                 <Card>

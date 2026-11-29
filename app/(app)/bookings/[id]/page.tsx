@@ -11,6 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookingChat } from "@/components/booking-chat";
 import { BookingTracker } from "@/components/booking-tracker";
+import { LiveTripTracker } from "@/components/live-trip-tracker";
+import { TrackingTrustCard } from "@/components/tracking-trust-card";
+import { buildTrackingTrust } from "@/lib/trip-tracking-trust";
 import { DriverNavigatePanel } from "@/components/driver-navigate-panel";
 import { HandoverQrPanel } from "@/components/handover-qr";
 import { DisputePanel } from "@/components/dispute-panel";
@@ -93,7 +96,7 @@ export default function BookingDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const router = useRouter();
-  const { t, bookingStatus, paymentStatus } = useI18n();
+  const { t, locale, bookingStatus, paymentStatus } = useI18n();
   const [id, setId] = useState("");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [paymentQuote, setPaymentQuote] = useState<PaymentQuote | null>(null);
@@ -689,13 +692,33 @@ export default function BookingDetailPage({
               )}
             />
           )}
-        {["ACCEPTED", "HANDED_OVER", "IN_TRANSIT"].includes(booking.status) ? (
-          <Link href={`/trips/${booking.trip.id}/live`}>
-            <Button variant="outline" className="mb-3">
-              Suivi GPS en direct
-            </Button>
-          </Link>
-        ) : null}
+        {["ACCEPTED", "HANDED_OVER", "IN_TRANSIT", "DELIVERED"].includes(
+          booking.status
+        ) ? (
+          <LiveTripTracker tripId={booking.trip.id} />
+        ) : (
+          <TrackingTrustCard
+            locale={locale}
+            trust={buildTrackingTrust({
+              kind: booking.isSeat ? "course" : "colis",
+              status: "AWAITING_DEPARTURE",
+              bookingStatus: booking.status,
+              driverName: booking.trip.user.displayName,
+              lastLat: null,
+              lastLng: null,
+              lastFixAt: null,
+              lastFixStale: false,
+              remainingKm: null,
+              remainingMin: null,
+              etaAt: null,
+              delayMin: 0,
+              plannedDepartAt: booking.trip.departAt,
+              plannedArriveAt: null,
+              startedAt: null,
+              endedAt: null,
+            })}
+          />
+        )}
         <BookingTracker bookingId={id} />
       </div>
 

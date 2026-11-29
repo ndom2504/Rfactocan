@@ -7,7 +7,13 @@ import { Card } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { mapsPreviewPath } from "@/lib/route-geo";
 import { TrackingSosPanel } from "@/components/tracking-sos-panel";
-import { LIVE_STATUS_LABEL_FR } from "@/lib/trip-tracking-labels";
+import { TrackingTrustCard } from "@/components/tracking-trust-card";
+import { useI18n } from "@/components/locale-provider";
+import {
+  LIVE_STATUS_LABEL_EN,
+  LIVE_STATUS_LABEL_FR,
+} from "@/lib/trip-tracking-labels";
+import type { TrackingTrust } from "@/lib/trip-tracking-trust";
 
 export type LiveSnapshot = {
   tripId: string;
@@ -50,17 +56,22 @@ export type LiveSnapshot = {
   boarded?: boolean;
   canMarkAtPickup?: boolean;
   canMarkBoarded?: boolean;
+  viewerBookingStatus?: string | null;
+  trust?: TrackingTrust;
 };
 
 function clock(iso: string | null, locale: string) {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat(locale === "en" ? "en-CA" : "fr-CA", {
+  return new Intl.DateTimeFormat(
+    locale.toLowerCase().startsWith("en") ? "en-CA" : "fr-CA",
+    {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(iso));
 }
 
 export function LiveTripTracker({ tripId }: { tripId: string }) {
+  const { locale } = useI18n();
   const [data, setData] = useState<LiveSnapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -127,7 +138,9 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
         accuracyM: pos.coords.accuracy,
       });
     } catch {
-      await post({ action: "start" });
+      setError(
+        "Une position GPS valide est requise pour démarrer le suivi."
+      );
     }
   }
 
@@ -175,11 +188,15 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
     );
   }
 
-  const label = LIVE_STATUS_LABEL_FR[data.status] ?? data.status;
+  const labels =
+    locale.toLowerCase().startsWith("en")
+      ? LIVE_STATUS_LABEL_EN
+      : LIVE_STATUS_LABEL_FR;
+  const label = labels[data.status] ?? data.status;
   const mapSrc =
     data.from && data.to
       ? `${mapsPreviewPath({ from: data.from, to: data.to })}${
-          data.lastLng != null && data.lastLat != null
+          data.lastLng != null && data.lastLat != null && !data.lastFixStale
             ? `&liveLng=${data.lastLng}&liveLat=${data.lastLat}`
             : ""
         }`
@@ -226,7 +243,7 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
           </div>
           <div>
             <dt className="text-[var(--muted)]">Arrivée estimée</dt>
-            <dd className="font-medium">{clock(data.etaAt, "fr")}</dd>
+            <dd className="font-medium">{clock(data.etaAt, locale)}</dd>
           </div>
           <div>
             <dt className="text-[var(--muted)]">
@@ -240,8 +257,8 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
             <dt className="text-[var(--muted)]">Dernière position</dt>
             <dd className="font-medium">
               {data.lastFixStale
-                ? `Ancienne · ${clock(data.lastFixAt, "fr")}`
-                : clock(data.lastFixAt, "fr")}
+                ? `Ancienne · ${clock(data.lastFixAt, locale)}`
+                : clock(data.lastFixAt, locale)}
             </dd>
           </div>
         </dl>
@@ -306,6 +323,11 @@ export function LiveTripTracker({ tripId }: { tripId: string }) {
           <TrackingSosPanel tripId={tripId} bookingId={data.helpBookingId} />
         </div>
       </Card>
+      {data.trust ? (
+        <Card className="p-5">
+          <TrackingTrustCard trust={data.trust} locale={locale} />
+        </Card>
+      ) : null}
     </div>
   );
 }

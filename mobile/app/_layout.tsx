@@ -1,3 +1,4 @@
+import "@/lib/background-location-task";
 import { Stack, useRouter, useSegments, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useState } from "react";
@@ -14,6 +15,7 @@ import { ThemeProvider, useTheme } from "@/lib/theme-context";
 import { setupLivekitGlobals } from "@/lib/calls";
 import { watchPushNotifications } from "@/lib/push";
 import { colors } from "@/lib/theme";
+import { resumeBackgroundTrackingIfNeeded } from "@/lib/background-location-task";
 
 export { ErrorBoundary } from "expo-router";
 
@@ -116,6 +118,10 @@ function ThemedStatusBar() {
 export default function RootLayout() {
   const [introDone, setIntroDone] = useState(false);
   const finishIntro = useCallback(() => setIntroDone(true), []);
+
+  useEffect(() => {
+    void resumeBackgroundTrackingIfNeeded();
+  }, []);
 
   return (
     <LocaleProvider>

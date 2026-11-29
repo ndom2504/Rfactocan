@@ -87,3 +87,25 @@ export function canRecordMilestone(input: {
 }
 
 export const PING_RETENTION_DAYS = 7;
+
+/** Reject 0,0 / coarse / missing coords so a trip cannot start “en route” without GPS. */
+export function isValidTrackingFix(input: {
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracyM?: number | null;
+}) {
+  const lat = input.latitude;
+  const lng = input.longitude;
+  if (lat == null || lng == null) return false;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
+  if (Math.abs(lat) < 1e-5 && Math.abs(lng) < 1e-5) return false;
+  if (
+    input.accuracyM != null &&
+    Number.isFinite(input.accuracyM) &&
+    input.accuracyM > 2000
+  ) {
+    return false;
+  }
+  return true;
+}

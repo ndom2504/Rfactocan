@@ -15,8 +15,9 @@ export default async function TripLivePage({ params }: Props) {
         Suivi en direct
       </h1>
       <p className="text-sm text-[var(--muted)]">
-        Position, heure d’arrivée estimée et alertes — uniquement pour les
-        personnes liées à ce trajet.
+        Où est le conducteur, si le trajet est vraiment en cours, si l’horaire
+        tient, quand vous arrivez, et quoi faire en cas de problème — réservé
+        aux personnes liées à ce trajet.
       </p>
       <LiveTripTracker tripId={id} />
     </div>
