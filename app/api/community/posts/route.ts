@@ -301,7 +301,8 @@ export async function GET(request: Request) {
             : `${trip.weightKg} kg`,
         fareLine: publicClientPriceLabel(fare, {
           kind: meta.kind,
-          seatsOffered: meta.kind === "course" ? trip.weightKg : null,
+          seatsOffered:
+            meta.kind === "course" ? Number(trip.weightKg) : null,
         }),
         notes: notes || trip.acceptedGoods || "",
       }),
@@ -326,7 +327,8 @@ export async function GET(request: Request) {
         durationMin: route?.durationMin ?? null,
         priceLabel: publicClientPriceLabel(fare, {
           kind: meta.kind,
-          seatsOffered: meta.kind === "course" ? trip.weightKg : null,
+          seatsOffered:
+            meta.kind === "course" ? Number(trip.weightKg) : null,
         }),
         vehicleLabel:
           parseCarrierFromNotes(trip.notes).commercial?.company?.trim() || null,
@@ -387,7 +389,8 @@ export async function GET(request: Request) {
             : `${parcel.weightKg} kg`,
         fareLine: publicClientPriceLabel(fare, {
           kind: meta.kind,
-          seatsOffered: meta.kind === "course" ? parcel.weightKg : null,
+          seatsOffered:
+            meta.kind === "course" ? Number(parcel.weightKg) : null,
         }),
         notes,
       }),
@@ -411,7 +414,8 @@ export async function GET(request: Request) {
         durationMin: route?.durationMin ?? null,
         priceLabel: publicClientPriceLabel(fare, {
           kind: meta.kind,
-          seatsOffered: meta.kind === "course" ? parcel.weightKg : null,
+          seatsOffered:
+            meta.kind === "course" ? Number(parcel.weightKg) : null,
         }),
         guests: listingGuests(
           parcel.bookings.map((row) => ({

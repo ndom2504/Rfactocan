@@ -68,6 +68,9 @@ export function encodeNotesWithQuote(
     `rfactoFee=${quote.rfactoFee}`,
     `takeRate=${quote.takeRate}`,
     `listedUnitPrice=${quote.listedUnitPrice}`,
+    `units=${quote.units}`,
+    `listedSeats=${quote.listedSeats ?? quote.units}`,
+    `perSeatClient=${quote.perSeatClient ?? quote.listedUnitPrice}`,
     `currency=${quote.currency}`,
     `contribution=${quote.contribution ?? quote.clientPays}`,
     `bookingFee=${quote.bookingFee ?? 0}`,
@@ -122,8 +125,10 @@ export function parseQuoteFromText(
     rfactoFee,
     takeRate: Number(map.takeRate) || 0,
     listedUnitPrice: Number(map.listedUnitPrice) || clientPays,
-    units: 1,
+    units: Number(map.units) || Number(map.listedSeats) || 1,
     minApplied: false,
+    listedSeats: Number(map.listedSeats) || Number(map.units) || undefined,
+    perSeatClient: Number(map.perSeatClient) || undefined,
     contribution: Number(map.contribution) || clientPays,
     bookingFee: Number(map.bookingFee) || 0,
     extras: Number(map.extras) || 0,
@@ -131,24 +136,40 @@ export function parseQuoteFromText(
   };
 }
 
-/** Community listings: what the client pays for one seat, never driver net or Rfacto fee. */
-export function publicClientPriceLabel(
+function positiveInt(...values: Array<number | null | undefined>) {
+  const n = values
+    .map((v) => Math.round(Number(v)))
+    .filter((v) => Number.isFinite(v) && v > 0);
+  return n.length ? Math.max(...n) : 1;
+}
+
+/** Client amount shown on Course (per seat) and Colis (whole trip) cards. */
+export function publicClientPriceAmount(
   fare: QuoteBreakdown | null,
   opts?: { kind?: QuoteKind; seatsOffered?: number | null }
 ) {
   if (!fare) return null;
   const kind = opts?.kind ?? "colis";
-  if (kind === "course") {
-    const seats = Math.max(
-      1,
-      Math.round(opts?.seatsOffered || fare.listedSeats || fare.units || 1)
-    );
-    const listed = fare.listedUnitPrice || fare.perSeatClient || 0;
-    const total = fare.clientPays;
-    const listedIsTotal =
-      seats > 1 && listed > 0 && Math.abs(listed - total) < 0.05;
-    const perSeat = listed > 0 && !listedIsTotal ? listed : total / seats;
-    return formatMoney(perSeat, fare.currency);
+  if (kind !== "course") return fare.clientPays;
+  const seats = positiveInt(
+    opts?.seatsOffered,
+    fare.listedSeats,
+    fare.units
+  );
+  const listed = Number(fare.perSeatClient || fare.listedUnitPrice || 0);
+  const total = Number(fare.clientPays);
+  if (listed > 0 && total > 0 && listed <= total * 0.8 + 0.05) {
+    return listed;
   }
-  return formatMoney(fare.clientPays, fare.currency);
+  return total / seats;
+}
+
+/** Community listings: what the client pays, never driver net or Rfacto fee. */
+export function publicClientPriceLabel(
+  fare: QuoteBreakdown | null,
+  opts?: { kind?: QuoteKind; seatsOffered?: number | null }
+) {
+  const amount = publicClientPriceAmount(fare, opts);
+  if (amount == null || !Number.isFinite(amount)) return null;
+  return formatMoney(amount, fare!.currency);
 }

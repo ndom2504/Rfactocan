@@ -4,7 +4,11 @@ import { quoteWithConfig } from "./pricing";
 import { DEFAULT_PRICING } from "./pricing-config";
 import { quoteRequestSchema } from "./quote-schema";
 import { fareSnapshotFromJson } from "./booking-lane";
-import { publicClientPriceLabel, type QuoteBreakdown } from "./quote";
+import {
+  publicClientPriceAmount,
+  publicClientPriceLabel,
+  type QuoteBreakdown,
+} from "./quote";
 
 describe("POST /api/quote contract", () => {
   it("accepts the 815 km course payload the client sends", () => {
@@ -87,6 +91,16 @@ describe("publicClientPriceLabel", () => {
     );
     assert.ok(label);
     assert.equal(label!.includes("93"), false);
+  });
+
+  it("divides a 3-seat total when listedUnitPrice was stored as the total", () => {
+    assert.equal(
+      publicClientPriceAmount(
+        { ...fare, listedUnitPrice: 93.85, units: 1 },
+        { kind: "course", seatsOffered: 3 }
+      ),
+      93.85 / 3
+    );
   });
 
   it("shows the client parcel price without driver net or Rfacto fee", () => {

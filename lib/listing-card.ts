@@ -104,7 +104,7 @@ export function buildTripListing(input: {
   const confirmed = input.guests.filter((g) => !g.pending).length;
   const pending = input.guests.filter((g) => g.pending).length;
   if (input.kind === "course") {
-    const offered = Math.max(1, Math.round(input.weightKg) || 1);
+    const offered = Math.max(1, Math.round(Number(input.weightKg)) || 1);
     const remaining = Math.max(0, offered - confirmed);
     return {
       resource: input.resource ?? "trip",
