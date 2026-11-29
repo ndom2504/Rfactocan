@@ -38,6 +38,7 @@ import { useI18n } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
 import { ListingAvatars, ListingFacts } from "@/components/listing-meta";
+import { CourseRideCard } from "@/components/course-ride-card";
 import { communityListingCta } from "@/lib/lyft-cta";
 
 function firstPathId(href: string, prefix: string) {
@@ -758,6 +759,16 @@ export default function CommunityScreen() {
           const isOpen = Boolean(expanded[item.id]);
           const profile = item.id.startsWith("member:");
           const lyft = isLyftCard(item);
+          const courseCard = Boolean(
+            lyft &&
+              item.listing?.kind === "course" &&
+              item.listing.resource === "trip"
+          );
+          const mapUrl =
+            (item.attachments ?? []).find(
+              (att) =>
+                att.url.includes("/api/maps/preview") || att.name === "itineraire"
+            )?.url ?? null;
           const identifier = item.body
             .split("\n")
             .map((line) => line.trim())
@@ -780,6 +791,19 @@ export default function CommunityScreen() {
                 overflow: "hidden",
               }}
             >
+              {courseCard && item.listing ? (
+                <CourseRideCard
+                  href={listingHref(item)}
+                  listing={item.listing}
+                  author={item.author}
+                  fromCity={item.fromCity}
+                  toCity={item.toCity}
+                  title={item.title}
+                  mapUrl={mapUrl ? mediaUrl(mapUrl) : null}
+                  isOwner={item.isOwner}
+                />
+              ) : null}
+              {!courseCard ? (
               <View
                 style={{
                   flexDirection: "row",
@@ -836,8 +860,19 @@ export default function CommunityScreen() {
                 </Pressable>
                 )}
               </View>
+              ) : profile ? null : (
+                <View style={{ alignItems: "flex-end", paddingRight: 8, paddingTop: 4 }}>
+                  <Pressable
+                    onPress={() => openPostOptions(item)}
+                    hitSlop={8}
+                    accessibilityLabel={t("my_projects_options")}
+                  >
+                    <Ionicons name="ellipsis-vertical" size={20} color={colors.muted} />
+                  </Pressable>
+                </View>
+              )}
 
-              {profile ? (
+              {courseCard ? null : profile ? (
                 <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
                   {item.title?.trim() ? (
                     <Text
@@ -909,20 +944,20 @@ export default function CommunityScreen() {
                 </Pressable>
               ) : null}
 
-              {lyft && item.listing ? (
+              {!courseCard && lyft && item.listing ? (
                 <ListingFacts listing={item.listing} />
               ) : null}
 
-              {lyft
+              {!courseCard && lyft
                 ? photos.map((photo) => (
                     <FeedImage key={photo.url} url={mediaUrl(photo.url)} />
                   ))
                 : null}
-              {lyft && item.listing ? (
+              {!courseCard && lyft && item.listing ? (
                 <ListingAvatars guests={item.listing.guests ?? []} />
               ) : null}
 
-              {!profile && item.body ? (
+              {!courseCard && !profile && item.body ? (
                 <Text
                   style={{
                     color: colors.foreground,
@@ -936,7 +971,7 @@ export default function CommunityScreen() {
                   {item.body}
                 </Text>
               ) : null}
-              {longBody ? (
+              {!courseCard && longBody ? (
                 <Pressable
                   onPress={() =>
                     setExpanded((prev) => ({
@@ -1012,7 +1047,7 @@ export default function CommunityScreen() {
                   busy={busyKey === `${item.id}:connect`}
                   onPress={() => toggleConnect(item)}
                 />
-                {lyft ? (
+                {lyft && !courseCard ? (
                   <ActionCell
                     label={(() => {
                       const cta = communityListingCta({

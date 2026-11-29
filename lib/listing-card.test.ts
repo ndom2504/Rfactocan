@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildTripListing,
+  formatDriveDuration,
   listingGuests,
+  listingSeatsLeft,
   parcelCategoryFromKg,
 } from "./listing-card";
 
@@ -66,5 +68,23 @@ describe("listing cards", () => {
     assert.equal(card.parcelCategory, "medium");
     assert.equal(card.status, "available");
     assert.equal(card.priceLabel, null);
+    assert.equal(card.vehicleLabel, null);
+  });
+
+  it("formats drive time and remaining seats for the Course card", () => {
+    assert.equal(formatDriveDuration(4), "4 min");
+    assert.equal(formatDriveDuration(95), "1 h 35 min");
+    assert.equal(formatDriveDuration(120), "2 h");
+    const card = buildTripListing({
+      id: "t2",
+      kind: "course",
+      weightKg: 3,
+      departAt: new Date("2026-01-01T12:00:00Z"),
+      distanceKm: 124,
+      durationMin: 95,
+      priceLabel: "18,75 $",
+      guests: [],
+    });
+    assert.equal(listingSeatsLeft(card), 3);
   });
 });

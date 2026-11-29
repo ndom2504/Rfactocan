@@ -18,6 +18,8 @@ export type CommunityAuthor = {
   bio?: string | null;
   connectionCount?: number;
   connectedByMe?: boolean;
+  ratingAvg?: number;
+  ratingCount?: number;
 };
 
 export type ListingGuest = {
@@ -41,6 +43,7 @@ export type ListingCard = {
   capacityKg?: number | null;
   parcelCategory?: "small" | "medium" | "large" | null;
   priceLabel?: string | null;
+  vehicleLabel?: string | null;
   guests?: ListingGuest[];
 };
 
@@ -88,6 +91,21 @@ export const FILTERS: { id: CommunityFilter; label: string }[] = [
   { id: "RIDE", label: "Course" },
   { id: "PEOPLE", label: "Personnes" },
 ];
+
+export function listingSeatsLeft(listing: ListingCard) {
+  if (listing.kind !== "course" || listing.seatsOffered == null) return null;
+  return Math.max(0, listing.seatsOffered - (listing.seatsConfirmed ?? 0));
+}
+
+export function formatDriveDuration(min: number | null | undefined) {
+  if (min == null || !Number.isFinite(min) || min <= 0) return null;
+  const total = Math.max(1, Math.round(min));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return `${minutes} min`;
+  if (minutes === 0) return `${hours} h`;
+  return `${hours} h ${minutes} min`;
+}
 
 export function isNativeCommunityPostId(id: string) {
   return !id.includes(":");

@@ -33,6 +33,7 @@ import { isNativeCommunityPostId } from "@/lib/community-source";
 import { ListingAvatars } from "@/components/listing-avatars";
 import { ListingFacts } from "@/components/listing-facts";
 import { ListingOwnerMenu } from "@/components/listing-owner-menu";
+import { CourseRideCard } from "@/components/course-ride-card";
 import type { ListingCard } from "@/lib/listing-card";
 import { communityListingCta, LISTING_CTA_LABEL_FR } from "@/lib/lyft-cta";
 
@@ -539,6 +540,17 @@ export function CommunityFeed() {
           {visiblePosts.map((post) => {
             const profile = post.id.startsWith("member:");
             const lyft = isLyftCard(post);
+            const courseCard = Boolean(
+              lyft &&
+                post.listing?.kind === "course" &&
+                post.listing.resource === "trip"
+            );
+            const mapUrl =
+              (post.attachments ?? []).find(
+                (item) =>
+                  item.url.includes("/api/maps/preview") ||
+                  item.name === "itineraire"
+              )?.url ?? null;
             const identifier = post.body
               .split("\n")
               .map((line) => line.trim())
@@ -547,7 +559,27 @@ export function CommunityFeed() {
             const slogan = post.author.bio?.trim() ?? "";
             return (
             <li key={post.id} className="overflow-hidden py-4">
-              {post.author.bannerUrl ? (
+              {courseCard && post.listing ? (
+                <CourseRideCard
+                  href={post.href}
+                  listing={post.listing}
+                  author={post.author}
+                  fromCity={post.fromCity}
+                  toCity={post.toCity}
+                  title={post.title}
+                  mapUrl={mapUrl}
+                  isOwner={post.isOwner}
+                  ownerMenu={
+                    post.isOwner ? (
+                      <ListingOwnerMenu
+                        listing={post.listing}
+                        onRemoved={() => void removePost(post.id)}
+                      />
+                    ) : null
+                  }
+                />
+              ) : null}
+              {!courseCard && post.author.bannerUrl ? (
                 <Link href={`/member/${post.author.id}`} className="mb-3 block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -557,6 +589,7 @@ export function CommunityFeed() {
                   />
                 </Link>
               ) : null}
+              {!courseCard ? (
               <div className="flex items-center gap-3">
                 <Link href={`/member/${post.author.id}`} className="shrink-0">
                   <UserAvatar
@@ -599,8 +632,9 @@ export function CommunityFeed() {
                   />
                 ) : null}
               </div>
+              ) : null}
 
-              {post.title && (
+              {!courseCard && post.title ? (
                 <h2 className={`mt-3 font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--foreground)] ${profile || lyft ? "text-center" : ""}`}>
                   {post.href ? (
                     <SourceLink href={post.href} className="hover:underline">
@@ -610,11 +644,11 @@ export function CommunityFeed() {
                     post.title
                   )}
                 </h2>
-              )}
-              {lyft && post.listing ? (
+              ) : null}
+              {!courseCard && lyft && post.listing ? (
                 <ListingFacts listing={post.listing} />
               ) : null}
-              {lyft && (post.attachments?.length ?? 0) > 0 ? (
+              {!courseCard && lyft && (post.attachments?.length ?? 0) > 0 ? (
                 <div className="mt-3 overflow-hidden rounded-xl">
                   <CommunityMediaGrid
                     attachments={post.attachments}
@@ -622,10 +656,10 @@ export function CommunityFeed() {
                   />
                 </div>
               ) : null}
-              {lyft && post.listing ? (
+              {!courseCard && lyft && post.listing ? (
                 <ListingAvatars guests={post.listing.guests} />
               ) : null}
-              {profile ? (
+              {courseCard ? null : profile ? (
                 <div className="mt-2 text-center text-sm leading-relaxed">
                   {identifier ? (
                     <p>
@@ -720,7 +754,7 @@ export function CommunityFeed() {
                         ? t("community_connected")
                         : t("community_connect")}
                     </button>
-                    {post.href ? (
+                    {!courseCard && post.href ? (
                       <SourceLink
                         href={post.href}
                         className="rounded-md bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:underline"

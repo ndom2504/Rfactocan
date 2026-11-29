@@ -28,8 +28,27 @@ export type ListingCard = {
   capacityKg: number | null;
   parcelCategory: "small" | "medium" | "large" | null;
   priceLabel: string | null;
+  vehicleLabel: string | null;
   guests: ListingGuest[];
 };
+
+export function listingSeatsLeft(
+  listing: Pick<ListingCard, "kind" | "seatsOffered" | "seatsConfirmed">
+) {
+  if (listing.kind !== "course" || listing.seatsOffered == null) return null;
+  return Math.max(0, listing.seatsOffered - listing.seatsConfirmed);
+}
+
+/** 95 → "1 h 35 min", matching the Course card. */
+export function formatDriveDuration(min: number | null | undefined) {
+  if (min == null || !Number.isFinite(min) || min <= 0) return null;
+  const total = Math.max(1, Math.round(min));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return `${minutes} min`;
+  if (minutes === 0) return `${hours} h`;
+  return `${hours} h ${minutes} min`;
+}
 
 export function parcelCategoryFromKg(
   kg: number
@@ -79,6 +98,7 @@ export function buildTripListing(input: {
   distanceKm: number | null;
   durationMin: number | null;
   priceLabel: string | null;
+  vehicleLabel?: string | null;
   guests: ListingGuest[];
 }): ListingCard {
   const confirmed = input.guests.filter((g) => !g.pending).length;
@@ -100,6 +120,7 @@ export function buildTripListing(input: {
       capacityKg: null,
       parcelCategory: null,
       priceLabel: input.priceLabel,
+      vehicleLabel: input.vehicleLabel ?? null,
       guests: input.guests,
     };
   }
@@ -117,6 +138,7 @@ export function buildTripListing(input: {
     capacityKg: input.weightKg,
     parcelCategory: parcelCategoryFromKg(input.weightKg),
     priceLabel: input.priceLabel,
+    vehicleLabel: input.vehicleLabel ?? null,
     guests: input.guests,
   };
 }

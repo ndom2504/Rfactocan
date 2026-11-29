@@ -26,6 +26,9 @@ import {
   type QuoteBreakdown,
 } from "@/lib/quote";
 import { lyftCardBody, publicListingNotes } from "@/lib/encoded-notes";
+import { formatMoney } from "@/lib/utils";
+import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
+import { toReadableMediaUrl } from "@/lib/storage";
 import {
   buildTripListing,
   listingGuests,
@@ -33,20 +36,6 @@ import {
   LISTING_PENDING,
   type ListingCard,
 } from "@/lib/listing-card";
-
-function fareLineForViewer(
-  fare: QuoteBreakdown | null,
-  opts: { isAdmin: boolean; perspective: "partner" | "client" }
-) {
-  if (!fare) return null;
-  if (opts.isAdmin) {
-    return `${fare.clientPays} · ${fare.partnerEarns} · Rfacto ${fare.rfactoFee} ${fare.currency}`;
-  }
-  const amount =
-    opts.perspective === "partner" ? fare.partnerEarns : fare.clientPays;
-  return `${amount} ${fare.currency}`;
-}
-import { toReadableMediaUrl } from "@/lib/storage";
 import { publicContactVerified } from "@/lib/kyc-policy";
 import { shownMemberName } from "@/lib/member-code";
 import { prismaSearchNeedles } from "@/lib/member-search";
@@ -58,6 +47,19 @@ import {
   communitySourceKey,
   parseCommunityFeedId,
 } from "@/lib/community-source";
+
+function fareLineForViewer(
+  fare: QuoteBreakdown | null,
+  opts: { isAdmin: boolean; perspective: "partner" | "client" }
+) {
+  if (!fare) return null;
+  if (opts.isAdmin) {
+    return `${fare.clientPays} · ${fare.partnerEarns} · Rfacto ${fare.rfactoFee} ${fare.currency}`;
+  }
+  const amount =
+    opts.perspective === "partner" ? fare.partnerEarns : fare.clientPays;
+  return formatMoney(amount, fare.currency);
+}
 
 type FeedAuthor = {
   id: string;
@@ -340,6 +342,8 @@ export async function GET(request: Request) {
           isAdmin: session.role === "ADMIN",
           perspective: trip.userId === session.id ? "partner" : "client",
         }),
+        vehicleLabel:
+          parseCarrierFromNotes(trip.notes).commercial?.company?.trim() || null,
         guests: listingGuests(
           trip.bookings.map((row) => ({
             status: row.status,
