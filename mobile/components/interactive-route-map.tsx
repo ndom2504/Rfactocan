@@ -133,10 +133,34 @@ function StaticRoutePreview({
   }
   const uri = `${getApiUrl()}/api/maps/preview?${q.toString()}`;
   const [failed, setFailed] = useState(false);
+  const [dataUri, setDataUri] = useState<string | null>(null);
   useEffect(() => {
+    if (!headers.Authorization) return;
+    let cancelled = false;
     setFailed(false);
-  }, [uri]);
-  if (!headers.Authorization) {
+    setDataUri(null);
+    void (async () => {
+      try {
+        const res = await fetch(uri, { headers, cache: "no-store" });
+        if (!res.ok) throw new Error(String(res.status));
+        const buf = await res.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]!);
+        }
+        const mime = res.headers.get("content-type") || "image/png";
+        const src = `data:${mime};base64,${btoa(binary)}`;
+        if (!cancelled) setDataUri(src);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [uri, headers.Authorization]);
+  if (!headers.Authorization || (!failed && !dataUri)) {
     return (
       <View
         style={{
@@ -153,7 +177,7 @@ function StaticRoutePreview({
   }
   return (
     <View style={{ height: 280, width: "100%", backgroundColor: colors.surface2 }}>
-      {failed ? (
+      {failed || !dataUri ? (
         <View
           style={{
             flex: 1,
@@ -168,7 +192,7 @@ function StaticRoutePreview({
         </View>
       ) : (
         <Image
-          source={{ uri, headers }}
+          source={{ uri: dataUri }}
           style={{ width: "100%", height: "100%" }}
           resizeMode="cover"
           accessibilityLabel={t("map_fallback")}

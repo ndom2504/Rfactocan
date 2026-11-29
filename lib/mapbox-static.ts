@@ -127,14 +127,26 @@ export function routeViewportBbox(
   return [west, south, east, north];
 }
 
+/** Four-number positions without brackets are lon,lat,zoom,bearing — not a bbox. */
+export function mapboxStaticPosition(
+  bbox?: [number, number, number, number]
+) {
+  if (!bbox) return "auto";
+  const [west, south, east, north] = bbox.map((n) => Number(n.toFixed(5))) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  return `[${west},${south},${east},${north}]`;
+}
+
 export function mapboxStaticImageUrl(
   token: string,
   overlay: string,
   bbox?: [number, number, number, number]
 ) {
-  const position = bbox
-    ? `${bbox[0]},${bbox[1]},${bbox[2]},${bbox[3]}`
-    : "auto";
+  const position = mapboxStaticPosition(bbox);
   return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${overlay}/${position}/800x400@2x?access_token=${encodeURIComponent(token)}`;
 }
 

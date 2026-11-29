@@ -5,6 +5,7 @@ import {
   encodePolyline,
   fitStaticPolyline,
   mapboxStaticImageUrl,
+  mapboxStaticPosition,
   routeViewportBbox,
   staticPathOverlay,
 } from "./mapbox-static";
@@ -111,16 +112,23 @@ describe("staticPathOverlay", () => {
 });
 
 describe("mapboxStaticImageUrl", () => {
-  it("frames with an explicit bbox, not auto+padding", () => {
+  it("frames with a bracketed bbox, not auto+padding or lon,lat,zoom,bearing", () => {
     const overlay = staticPathOverlay(-71.2, 46.8, -71.9, 45.4, "abc");
     const bbox = routeViewportBbox([
       [-71.2, 46.8],
       [-71.9, 45.4],
     ]);
+    const position = mapboxStaticPosition(bbox);
     const url = mapboxStaticImageUrl("pk.test", overlay, bbox);
+    assert.equal(position.startsWith("["), true);
+    assert.equal(position.endsWith("]"), true);
     assert.equal(url.includes("/auto/"), false);
     assert.equal(url.includes("padding="), false);
-    assert.equal(url.includes(`${bbox[0]},${bbox[1]},${bbox[2]},${bbox[3]}`), true);
+    assert.equal(url.includes(`/${position}/800x400`), true);
+    assert.equal(
+      url.includes(`/${bbox[0]},${bbox[1]},${bbox[2]},${bbox[3]}/`),
+      false
+    );
     assert.equal(url.includes(overlay), true);
     assert.equal(url.includes(encodeURIComponent(overlay)), false);
   });
