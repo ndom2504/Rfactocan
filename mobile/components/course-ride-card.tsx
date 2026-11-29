@@ -143,7 +143,8 @@ export function CourseRideCard({
 
       <View
         style={{
-          height: 140,
+          width: "100%",
+          aspectRatio: 2,
           borderRadius: 16,
           overflow: "hidden",
           backgroundColor: colors.surface2,

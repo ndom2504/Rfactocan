@@ -20,7 +20,7 @@ import { publicListingNotes } from "@/lib/encoded-notes";
 import { parseQuoteFromText, publicClientPriceAmount } from "@/lib/quote";
 import { parseRouteFromText } from "@/lib/route-geo";
 import { formatDriveDuration } from "@/lib/community";
-import { InteractiveRouteMap } from "@/components/interactive-route-map";
+import { StaticRoutePreview } from "@/components/static-route-preview";
 
 type Trip = {
   id: string;
@@ -128,7 +128,7 @@ export default function TripDetailScreen() {
                 overflow: "hidden",
               }}
             >
-              <InteractiveRouteMap from={route.from} to={route.to} />
+              <StaticRoutePreview from={route.from} to={route.to} />
             </View>
           ) : null}
           {route?.from.address ? (
