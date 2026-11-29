@@ -48,8 +48,28 @@ describe("routeViewportBbox", () => {
       [-71.208, 46.813],
       [-71.177, 46.738],
     ]);
-    assert.ok(east - west < 0.2);
-    assert.ok(north - south < 0.2);
+    assert.ok(east - west < 0.35, `lng span ${east - west}`);
+    assert.ok(north - south < 0.35, `lat span ${north - south}`);
+  });
+
+  it("centers a wide corridor so both pins stay inside the 2:1 static frame", () => {
+    const montreal: [number, number] = [-73.567, 45.502];
+    const sherbrooke: [number, number] = [-71.892, 45.404];
+    const [west, south, east, north] = routeViewportBbox([
+      montreal,
+      sherbrooke,
+    ]);
+    const midLng = (west + east) / 2;
+    const midLat = (south + north) / 2;
+    const routeMidLng = (montreal[0] + sherbrooke[0]) / 2;
+    const routeMidLat = (montreal[1] + sherbrooke[1]) / 2;
+    assert.ok(Math.abs(midLng - routeMidLng) < 0.05);
+    assert.ok(Math.abs(midLat - routeMidLat) < 0.05);
+    assert.ok(west < montreal[0] && sherbrooke[0] < east);
+    assert.ok(south < Math.min(montreal[1], sherbrooke[1]));
+    assert.ok(north > Math.max(montreal[1], sherbrooke[1]));
+    const aspect = (east - west) / (north - south);
+    assert.ok(Math.abs(aspect - 2) < 0.15, `aspect ${aspect}`);
   });
 
   it("still frames Québec → Montréal without collapsing", () => {

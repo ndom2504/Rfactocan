@@ -156,7 +156,7 @@ export function CourseRideCard({
               headers: mapUrl.includes("/api/maps/preview") ? headers : undefined,
             }}
             style={{ width: "100%", height: "100%" }}
-            resizeMode="cover"
+            resizeMode="contain"
           />
         ) : (
           <View

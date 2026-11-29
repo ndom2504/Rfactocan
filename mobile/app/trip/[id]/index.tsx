@@ -119,10 +119,10 @@ export default function TripDetailScreen() {
     route?.from.address && route.to.address
       ? `${route.from.address} → ${route.to.address}`
       : `${trip.fromCity} → ${trip.toCity}`;
-  const seats = trip.seatsOffered ?? trip.weightKg;
+  const seatsOffered = trip.seatsOffered ?? trip.weightKg;
   const clientPrice = publicClientPriceAmount(fare, {
     kind: isCourse ? "course" : "colis",
-    seatsOffered: seats,
+    seatsOffered,
   });
   const mapUrl = route ? mediaUrl(mapsPreviewPath(route)) : null;
 
@@ -147,7 +147,7 @@ export default function TripDetailScreen() {
                 borderRadius: 12,
                 marginTop: 10,
               }}
-              resizeMode="cover"
+              resizeMode="contain"
             />
           ) : null}
           {route?.distanceKm != null ? (

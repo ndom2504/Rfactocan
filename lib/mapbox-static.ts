@@ -97,9 +97,13 @@ export function staticPathOverlay(
  * zooms Mapbox out to the whole world; a bbox sized to the trip does not.
  * west,south,east,north — GeoJSON order, not lat/lng swapped.
  */
+/** Static Images size used in mapboxStaticImageUrl — keep bbox aspect in sync. */
+export const STATIC_IMAGE_ASPECT = 800 / 400;
+
 export function routeViewportBbox(
   points: [number, number][],
-  minSpanDeg = 0.018
+  minSpanDeg = 0.018,
+  aspect = STATIC_IMAGE_ASPECT
 ): [number, number, number, number] {
   if (!points.length) {
     throw new Error("empty_bbox");
@@ -116,14 +120,20 @@ export function routeViewportBbox(
   }
   const midLng = (minLng + maxLng) / 2;
   const midLat = (minLat + maxLat) / 2;
-  const spanLng = Math.max(maxLng - minLng, minSpanDeg);
-  const spanLat = Math.max(maxLat - minLat, minSpanDeg);
-  const padLng = spanLng * 0.22;
-  const padLat = spanLat * 0.22;
-  const west = Math.max(-180, midLng - spanLng / 2 - padLng);
-  const east = Math.min(180, midLng + spanLng / 2 + padLng);
-  const south = Math.max(-85, midLat - spanLat / 2 - padLat);
-  const north = Math.min(85, midLat + spanLat / 2 + padLat);
+  let spanLng = Math.max(maxLng - minLng, minSpanDeg);
+  let spanLat = Math.max(maxLat - minLat, minSpanDeg);
+  spanLng += spanLng * 0.36;
+  spanLat += spanLat * 0.36;
+  const geoAspect = spanLng / spanLat;
+  if (geoAspect > aspect) {
+    spanLat = spanLng / aspect;
+  } else {
+    spanLng = spanLat * aspect;
+  }
+  const west = Math.max(-180, midLng - spanLng / 2);
+  const east = Math.min(180, midLng + spanLng / 2);
+  const south = Math.max(-85, midLat - spanLat / 2);
+  const north = Math.min(85, midLat + spanLat / 2);
   return [west, south, east, north];
 }
 

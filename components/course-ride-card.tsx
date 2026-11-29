@@ -122,7 +122,7 @@ export function CourseRideCard({
           <img
             src={mapUrl}
             alt=""
-            className="h-36 w-full object-cover sm:h-40"
+            className="h-36 w-full object-contain sm:h-40"
           />
         ) : (
           <div className="flex h-36 items-center justify-center px-4 text-center text-sm text-[var(--muted)] sm:h-40">
