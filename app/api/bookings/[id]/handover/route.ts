@@ -11,7 +11,7 @@ import {
   handoverExpiry,
   otpPhase,
 } from "@/lib/handover";
-import { notifyUser, notifyUserBackground } from "@/lib/notifications";
+import { notifyUserBackground } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { recordBookingEvent, statusEventLabel } from "@/lib/tracking";
 import { bookingLane } from "@/lib/booking-lane";

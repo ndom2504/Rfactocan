@@ -101,13 +101,13 @@ export async function GET(_request: Request, { params }: Params) {
     departAt: Date;
     arriveAt: Date | null;
   }[] = [];
-  let services: {
+  const services: {
     id: string;
     title: string;
     city: string;
     country: string;
   }[] = [];
-  let shops: {
+  const shops: {
     id: string;
     name: string;
     city: string;

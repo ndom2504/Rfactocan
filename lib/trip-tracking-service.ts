@@ -9,7 +9,6 @@ import {
   canRecordMilestone,
   canViewTripTracking,
   etaDelayBucket,
-  isCourseMilestone,
   PING_RETENTION_DAYS,
   trackingHref,
   tripTrackingEventKey,

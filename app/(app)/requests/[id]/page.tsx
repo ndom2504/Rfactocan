@@ -14,11 +14,7 @@ import { Label } from "@/components/ui/label";
 import { formatCad, formatDate, formatKg, formatMoney } from "@/lib/utils";
 import { useI18n } from "@/components/locale-provider";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
-import {
-  categoryLabel,
-  serviceTypeLabel,
-} from "@/lib/services-catalog";
-import { shopCategoryLabel } from "@/lib/shops-catalog";
+import { serviceTypeLabel } from "@/lib/services-catalog";
 import {
   jobExperienceLabel,
   jobSectorLabel,
