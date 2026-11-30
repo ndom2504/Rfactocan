@@ -16,7 +16,7 @@ import {
 import { colors } from "@/lib/theme";
 import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
 import { transportModeLabel, transportTypeLabel } from "@/lib/transport";
-import { publicListingNotes } from "@/lib/encoded-notes";
+import { publicAcceptedGoods, publicListingNotes } from "@/lib/encoded-notes";
 import { parseQuoteFromText, publicClientPriceAmount } from "@/lib/quote";
 import { parseRouteFromText } from "@/lib/route-geo";
 import { formatDriveDuration } from "@/lib/community";
@@ -86,6 +86,10 @@ export default function TripDetailScreen() {
     () => publicListingNotes(trip?.notes ?? ""),
     [trip?.notes]
   );
+  const visibleGoods = useMemo(
+    () => publicAcceptedGoods(trip?.acceptedGoods ?? ""),
+    [trip?.acceptedGoods]
+  );
 
   if (loading) {
     return (
@@ -124,6 +128,9 @@ export default function TripDetailScreen() {
             <View
               style={{
                 marginTop: 10,
+                width: "100%",
+                aspectRatio: 2,
+                alignSelf: "stretch",
                 borderRadius: 12,
                 overflow: "hidden",
               }}
@@ -224,18 +231,14 @@ export default function TripDetailScreen() {
             </Muted>
           </Card>
         ) : null}
-        {humanNotes ||
-        (trip.acceptedGoods &&
-          trip.acceptedGoods.trim() &&
-          trip.acceptedGoods.trim().toLowerCase() !== "passagers") ? (
+        {humanNotes || visibleGoods ? (
           <Card>
-            {trip.acceptedGoods &&
-            trip.acceptedGoods.trim().toLowerCase() !== "passagers" ? (
+            {visibleGoods ? (
               <>
                 <Text style={{ fontWeight: "700", color: colors.foreground }}>
                   {t("accepted_goods")}
                 </Text>
-                <Muted>{publicListingNotes(trip.acceptedGoods)}</Muted>
+                <Muted>{visibleGoods}</Muted>
               </>
             ) : null}
             {humanNotes ? <Muted>{humanNotes}</Muted> : null}

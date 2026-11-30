@@ -12,6 +12,7 @@ import { ListingOwnerActions } from "@/components/listing-owner-actions";
 import { formatDate, formatKg } from "@/lib/utils";
 import { getCountryName } from "@/lib/corridors";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
+import { publicListingNotes } from "@/lib/encoded-notes";
 
 type Props = { searchParams: Promise<{ mine?: string }> };
 
@@ -86,6 +87,7 @@ export default async function RequestsPage({ searchParams }: Props) {
           const cover = photos[0];
           const isOwner = req.userId === user.id;
           const existing = req.bookings[0];
+          const visibleDescription = publicListingNotes(req.description).notes;
           return (
             <Card key={req.id}>
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -111,9 +113,11 @@ export default async function RequestsPage({ searchParams }: Props) {
                       ? ` · ${t(locale, "desired_date")} ${formatDate(req.desiredDate)}`
                       : ""}
                   </CardDescription>
-                  <p className="mt-3 line-clamp-2 text-sm text-[var(--muted)]">
-                    {req.description}
-                  </p>
+                  {visibleDescription ? (
+                    <p className="mt-3 line-clamp-2 text-sm text-[var(--muted)]">
+                      {visibleDescription}
+                    </p>
+                  ) : null}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {isIdentityVerificationEnabled() && req.user.kycStatus === "VERIFIED" && (
                       <Badge className="bg-[var(--accent-soft)] text-[var(--foreground)]">

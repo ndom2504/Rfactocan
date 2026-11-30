@@ -1,13 +1,6 @@
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -17,8 +10,10 @@ import {
 } from "@/lib/booking-space";
 import { formatDate, formatMoney } from "@/lib/format";
 import { bookingStatusLabel, useI18n } from "@/lib/i18n";
+import { Chip, ChipRow } from "@/components/chip";
 import { Badge, Card, ErrorText, Muted, Screen } from "@/components/ui";
-import { colors } from "@/lib/theme";
+import { useOptionalTheme } from "@/lib/theme-context";
+import { colors as lightColors } from "@/lib/theme";
 
 type Booking = {
   id: string;
@@ -41,6 +36,7 @@ type RoleFilter = "all" | "traveler" | "sender";
 
 export default function BookingsScreen() {
   const { t, locale } = useI18n();
+  const colors = useOptionalTheme()?.colors ?? lightColors;
   const { user } = useAuth();
   const [items, setItems] = useState<Booking[]>([]);
   const [pendingRequests, setPendingRequests] = useState(0);
@@ -106,73 +102,41 @@ export default function BookingsScreen() {
     revenue: t("space_tab_revenue"),
   };
 
-  function Chip({
-    selected,
-    label,
-    onPress,
-  }: {
-    selected: boolean;
-    label: string;
-    onPress: () => void;
-  }) {
-    return (
-      <Pressable
-        onPress={onPress}
-        style={{
-          paddingVertical: 8,
-          paddingHorizontal: 12,
-          borderRadius: 999,
-          backgroundColor: selected ? colors.accent : colors.surface2,
-        }}
-      >
-        <Text style={{ color: selected ? "#fff" : colors.foreground, fontWeight: "600" }}>
-          {label}
-        </Text>
-      </Pressable>
-    );
-  }
-
   return (
     <Screen style={{ paddingBottom: 0 }}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
-      >
-        <Chip
-          selected={role === "all"}
-          label={t("space_all")}
-          onPress={() => setRole("all")}
-        />
-        <Chip
-          selected={role === "traveler"}
-          label={t("space_driver")}
-          onPress={() => setRole("traveler")}
-        />
-        <Chip
-          selected={role === "sender"}
-          label={t("space_client")}
-          onPress={() => setRole("sender")}
-        />
-      </ScrollView>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
-      >
-        {SPACE_TABS.map((key) => (
+      <View style={{ flexGrow: 0, flexShrink: 0, gap: 6, marginBottom: 8 }}>
+        <ChipRow>
           <Chip
-            key={key}
-            selected={tab === key}
-            label={
-              key === "pending" && pendingRequests > 0
-                ? `${tabLabel[key]} · ${pendingRequests}`
-                : tabLabel[key]
-            }
-            onPress={() => setTab(key)}
+            selected={role === "all"}
+            label={t("space_all")}
+            onPress={() => setRole("all")}
           />
-        ))}
-      </ScrollView>
+          <Chip
+            selected={role === "traveler"}
+            label={t("space_driver")}
+            onPress={() => setRole("traveler")}
+          />
+          <Chip
+            selected={role === "sender"}
+            label={t("space_client")}
+            onPress={() => setRole("sender")}
+          />
+        </ChipRow>
+        <ChipRow>
+          {SPACE_TABS.map((key) => (
+            <Chip
+              key={key}
+              selected={tab === key}
+              label={
+                key === "pending" && pendingRequests > 0
+                  ? `${tabLabel[key]} · ${pendingRequests}`
+                  : tabLabel[key]
+              }
+              onPress={() => setTab(key)}
+            />
+          ))}
+        </ChipRow>
+      </View>
       {revenue.length > 0 ? (
         <Muted>
           {t("space_revenue")}:{" "}
@@ -186,6 +150,8 @@ export default function BookingsScreen() {
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
       ) : (
         <FlatList
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 16 }}
           data={visible}
           keyExtractor={(item) => item.id}
           refreshing={loading}

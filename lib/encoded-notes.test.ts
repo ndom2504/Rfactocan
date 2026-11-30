@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { publicListingNotes } from "./encoded-notes";
+import {
+  publicAcceptedGoods,
+  publicListingNotes,
+  publicListingText,
+} from "./encoded-notes";
 
 describe("publicListingNotes", () => {
   it("hides quote, route and leftover key=value lines", () => {
@@ -38,5 +42,13 @@ describe("publicListingNotes", () => {
     assert.equal(notes.includes("RFACTO"), false);
     assert.equal(notes.includes("[["), false);
     assert.equal(notes.includes("Pot de sucre"), true);
+  });
+
+  it("strips an inline truncated quote dump from accepted goods", () => {
+    const raw =
+      "[[RFACTO_QUOTE]] clientPays=2.01 partnerEarns=1.77 rfactoFee=0.24 takeRate=0.12 listedUnitPrice=2.01 currency=CAD contribution=2.01 bookingFee=0 extras=0 category=medium [[RFACTO_Q";
+    assert.equal(publicListingText(raw), "");
+    assert.equal(publicAcceptedGoods(raw), "");
+    assert.equal(publicAcceptedGoods("Documents, vêtements"), "Documents, vêtements");
   });
 });

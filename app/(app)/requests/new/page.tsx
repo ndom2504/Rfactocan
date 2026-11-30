@@ -59,6 +59,16 @@ function NewRequestForm() {
     (opt) => opt.code
   );
   const measured = route ? withRouteMetrics(route) : null;
+  const unitCount = Number(units.replace(",", ".")) || 1;
+  const parcelCategory: "small" | "medium" | "large" | undefined = !isRide
+    ? unitCount <= 2
+      ? "small"
+      : unitCount <= 5
+        ? "medium"
+        : unitCount <= 10
+          ? "large"
+          : undefined
+    : undefined;
   const requestQuote = useServerQuote(
     measured
       ? {
@@ -70,10 +80,14 @@ function NewRequestForm() {
           currency: quoteCurrency,
           distanceKm: measured.distanceKm ?? 0,
           durationMin: measured.durationMin ?? 1,
-          units: Number(units.replace(",", ".")) || 1,
-          extras: {
-            urgent: parcelUrgency === "URGENT" || parcelUrgency === "HIGH",
-          },
+          units: unitCount,
+          listedSeats: isRide ? unitCount : undefined,
+          parcelCategory,
+          extras: isRide
+            ? undefined
+            : {
+                urgent: parcelUrgency === "URGENT" || parcelUrgency === "HIGH",
+              },
         }
       : null
   );
@@ -205,7 +219,9 @@ function NewRequestForm() {
       </CardTitle>
       <CardDescription>{subtitle}</CardDescription>
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
-        <p className="text-xs text-[var(--muted)]">{t("order_need_parcel_hint")}</p>
+        {!isRide ? (
+          <p className="text-xs text-[var(--muted)]">{t("order_need_parcel_hint")}</p>
+        ) : null}
         {!isRide ? (
           <div className="space-y-2">
             <Label htmlFor="orderIntent">{t("order_intent")}</Label>
@@ -253,35 +269,41 @@ function NewRequestForm() {
               type="number"
               step={isRide ? "1" : "0.5"}
               min={isRide ? "1" : "0.5"}
-              max={isRide ? 8 : undefined}
+              max={isRide ? 8 : 10}
               value={units}
               onChange={(e) => setUnits(e.target.value)}
               required
             />
+            {!isRide && parcelCategory ? (
+              <p className="text-xs text-[var(--muted)]">
+                {parcelCategory === "small"
+                  ? "Petit colis (≤ 2 kg)"
+                  : parcelCategory === "medium"
+                    ? "Colis moyen (≤ 5 kg)"
+                    : "Grand colis (≤ 10 kg)"}
+              </p>
+            ) : null}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="urgency">{t("urgency")}</Label>
-            <Select
-              id="urgency"
-              name="urgency"
-              value={parcelUrgency}
-              onChange={(e) =>
-                setParcelUrgency(e.target.value as QuoteUrgency)
-              }
-            >
-              <option value="LOW">{urgency("LOW")}</option>
-              <option value="NORMAL">{urgency("NORMAL")}</option>
-              <option value="HIGH">{urgency("HIGH")}</option>
-              <option value="URGENT">{urgency("URGENT")}</option>
-            </Select>
-          </div>
+          {isRide ? null : (
+            <div className="space-y-2">
+              <Label htmlFor="urgency">{t("urgency")}</Label>
+              <Select
+                id="urgency"
+                name="urgency"
+                value={parcelUrgency}
+                onChange={(e) =>
+                  setParcelUrgency(e.target.value as QuoteUrgency)
+                }
+              >
+                <option value="LOW">{urgency("LOW")}</option>
+                <option value="NORMAL">{urgency("NORMAL")}</option>
+                <option value="HIGH">{urgency("HIGH")}</option>
+                <option value="URGENT">{urgency("URGENT")}</option>
+              </Select>
+            </div>
+          )}
         </div>
         <DateField name="desiredDate" label={t("desired_date")} type="date" />
-        <QuoteCard
-          quote={requestQuote}
-          perspective="client"
-          kind={isRide ? "course" : "colis"}
-        />
         {isRide ? null : (
           <div className="space-y-2">
             <Label htmlFor="declaredValue">{t("declared_value")}</Label>
@@ -295,8 +317,19 @@ function NewRequestForm() {
         )}
         <div className="space-y-2">
           <Label htmlFor="description">{t("description")}</Label>
-          <Textarea id="description" name="description" required minLength={5} />
+          <Textarea
+            id="description"
+            name="description"
+            required
+            minLength={5}
+            placeholder={
+              isRide
+                ? "Heure souhaitée, bagages, précisions pour le conducteur…"
+                : "Documents, vêtements, dimensions approximatives…"
+            }
+          />
         </div>
+        {isRide ? null : (
         <div className="space-y-2">
           <Label htmlFor="photos">{t("parcel_photos")}</Label>
           <Input
@@ -338,6 +371,12 @@ function NewRequestForm() {
             </div>
           )}
         </div>
+        ) : null}
+        <QuoteCard
+          quote={requestQuote}
+          perspective="client"
+          kind={isRide ? "course" : "colis"}
+        />
         {error && <p className="text-sm text-red-700">{error}</p>}
         <Button type="submit" disabled={loading || uploading}>
           {loading ? t("loading") : t("publish")}

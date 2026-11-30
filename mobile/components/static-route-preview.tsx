@@ -68,29 +68,27 @@ export function StaticRoutePreview({
       cancelled = true;
     };
   }, [uri, headers.Authorization]);
+  const frame = {
+    width: "100%" as const,
+    aspectRatio: 2,
+    alignSelf: "stretch" as const,
+    flexGrow: 1,
+    backgroundColor: colors.surface2,
+  };
   if (!headers.Authorization || (!failed && !dataUri)) {
     return (
       <View
-        style={{
-          width: "100%",
-          aspectRatio: 2,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.surface2,
-        }}
+        style={[
+          frame,
+          { alignItems: "center", justifyContent: "center" },
+        ]}
       >
         <Text style={{ color: colors.muted }}>{t("map_loading")}</Text>
       </View>
     );
   }
   return (
-    <View
-      style={{
-        width: "100%",
-        aspectRatio: 2,
-        backgroundColor: colors.surface2,
-      }}
-    >
+    <View style={frame}>
       {failed || !dataUri ? (
         <View
           style={{
@@ -108,7 +106,7 @@ export function StaticRoutePreview({
         <Image
           source={{ uri: dataUri }}
           style={{ width: "100%", height: "100%" }}
-          resizeMode="contain"
+          resizeMode="cover"
           accessibilityLabel={t("map_fallback")}
           onError={() => setFailed(true)}
         />

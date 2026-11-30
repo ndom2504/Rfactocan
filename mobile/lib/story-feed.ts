@@ -6,6 +6,7 @@ export type StoryFeedItem = {
   mediaType?: string | null;
   caption?: string | null;
   viewCount?: number;
+  myEmoji?: string | null;
   createdAt?: string;
 };
 
@@ -40,6 +41,7 @@ export function toStoryFeedItems(items: MemberStatusItem[]): StoryFeedItem[] {
       mediaType: it.mediaType,
       caption: it.caption,
       viewCount: it.viewCount,
+      myEmoji: it.myEmoji,
       createdAt: it.createdAt,
     }));
 }

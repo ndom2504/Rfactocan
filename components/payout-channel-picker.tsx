@@ -6,7 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/locale-provider";
-import { paymentsForCountry } from "@/lib/countries";
+import {
+  allowsMobilePayout,
+  mobilePayoutProvidersForCountry,
+} from "@/lib/countries";
 import { resolveCountryCode } from "@/lib/detect-country";
 import {
   loadUserIntent,
@@ -15,16 +18,6 @@ import {
   type PayoutChannel,
   type PayoutProvider,
 } from "@/lib/user-intent";
-
-const ALL_MOBILE_PROVIDERS: PayoutProvider[] = [
-  "mobile_money",
-  "orange_money",
-  "moov_money",
-  "mtn_momo",
-  "airtel_money",
-  "mpesa_vodacom",
-  "interac",
-];
 
 type Props = {
   /** When true, show bank Stripe CTA slot via children when channel is bank */
@@ -35,7 +28,7 @@ type Props = {
 
 export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
   const { t } = useI18n();
-  const [channel, setChannel] = useState<PayoutChannel>("mobile");
+  const [channel, setChannel] = useState<PayoutChannel>("bank");
   const [provider, setProvider] = useState<PayoutProvider>("mobile_money");
   const [identifier, setIdentifier] = useState("");
   const [bankName, setBankName] = useState("");
@@ -52,27 +45,13 @@ export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
     [countryCode]
   );
 
-  const countryPayments = useMemo(
-    () => (resolvedCode ? paymentsForCountry(resolvedCode) : null),
+  const mobileProviders = useMemo(
+    () => mobilePayoutProvidersForCountry(resolvedCode),
     [resolvedCode]
   );
 
-  const mobileProviders = useMemo(() => {
-    if (!countryPayments) return ALL_MOBILE_PROVIDERS;
-    const allowed = ALL_MOBILE_PROVIDERS.filter((p) =>
-      countryPayments.includes(p)
-    );
-    return allowed.length > 0 ? allowed : ALL_MOBILE_PROVIDERS;
-  }, [countryPayments]);
-
-  const allowBank =
-    !countryPayments ||
-    countryPayments.includes("bank") ||
-    countryPayments.includes("stripe");
-
-  const allowMobile =
-    !countryPayments ||
-    mobileProviders.some((p) => countryPayments.includes(p));
+  const allowBank = true;
+  const allowMobile = allowsMobilePayout(resolvedCode);
 
   function persistLocal(partial: {
     payoutChannel?: PayoutChannel;
@@ -94,7 +73,9 @@ export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
     setSaving(true);
     setError(null);
     setSavedMsg(null);
-    const ch = override?.payoutChannel ?? channel;
+    const ch = allowMobile
+      ? (override?.payoutChannel ?? channel)
+      : "bank";
     const body = {
       payoutChannel: ch,
       payoutProvider: override?.payoutProvider ?? provider,
@@ -142,19 +123,10 @@ export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
               d.payoutChannel === "bank" || d.payoutChannel === "mobile"
                 ? d.payoutChannel
                 : local.payoutChannel;
-            const isCanada = resolvedCode === "CA";
-            const noSavedPayout =
-              !d.payoutIdentifier?.trim() &&
-              !d.payoutProvider &&
-              !d.payoutChannel;
-            setChannel(
-              isCanada && noSavedPayout ? "mobile" : ch
-            );
+            const mobileOk = allowsMobilePayout(resolvedCode);
+            setChannel(ch === "mobile" && !mobileOk ? "bank" : ch);
             setProvider(
-              (isCanada && noSavedPayout
-                ? "interac"
-                : (d.payoutProvider as PayoutProvider)) ||
-                local.payoutProvider
+              (d.payoutProvider as PayoutProvider) || local.payoutProvider
             );
             setIdentifier(d.payoutIdentifier || local.payoutIdentifier || "");
             setBankName(d.payoutBankName || "");
@@ -169,18 +141,13 @@ export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
         /* offline → local */
       }
       if (!cancelled) {
-        const isCanada = resolvedCode === "CA";
-        const useCanadaInteracDefaults =
-          isCanada &&
-          !local.payoutIdentifier &&
-          local.payoutProvider === "mobile_money" &&
-          local.payoutChannel === "bank";
+        const mobileOk = allowsMobilePayout(resolvedCode);
         setChannel(
-          useCanadaInteracDefaults ? "mobile" : local.payoutChannel
+          local.payoutChannel === "mobile" && !mobileOk
+            ? "bank"
+            : local.payoutChannel
         );
-        setProvider(
-          useCanadaInteracDefaults ? "interac" : local.payoutProvider
-        );
+        setProvider(local.payoutProvider);
         setIdentifier(local.payoutIdentifier);
         setReady(true);
       }
@@ -220,24 +187,26 @@ export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
         <p className="text-xs text-[var(--muted)]">{t("wallet_lead")}</p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="payoutChannel">{t("payout_channel")}</Label>
-        <Select
-          id="payoutChannel"
-          value={channel}
-          onChange={(e) => {
-            const v = e.target.value as PayoutChannel;
-            setChannel(v);
-            persistLocal({ payoutChannel: v });
-          }}
-        >
-          {allowMobile && (
+      {allowMobile ? (
+        <div className="space-y-2">
+          <Label htmlFor="payoutChannel">{t("payout_channel")}</Label>
+          <Select
+            id="payoutChannel"
+            value={channel}
+            onChange={(e) => {
+              const v = e.target.value as PayoutChannel;
+              setChannel(v);
+              persistLocal({ payoutChannel: v });
+            }}
+          >
             <option value="mobile">{t("payout_mobile")}</option>
-          )}
-          {allowBank && <option value="bank">{t("payout_bank")}</option>}
-        </Select>
+            {allowBank && <option value="bank">{t("payout_bank")}</option>}
+          </Select>
+          <p className="text-xs text-[var(--muted)]">{t("payout_channel_hint")}</p>
+        </div>
+      ) : (
         <p className="text-xs text-[var(--muted)]">{t("payout_channel_hint")}</p>
-      </div>
+      )}
 
       {channel === "bank" && (
         <div className="space-y-3">
@@ -311,9 +280,7 @@ export function PayoutChannelPicker({ bankSlot, countryCode }: Props) {
                 setIdentifier(e.target.value);
                 persistLocal({ payoutIdentifier: e.target.value });
               }}
-              placeholder={
-                provider === "interac" ? "email@exemple.com" : "+225…"
-              }
+              placeholder="+225…"
             />
             <p className="text-xs text-[var(--muted)]">
               {t("payout_identifier_hint")}

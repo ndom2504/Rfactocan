@@ -2,7 +2,8 @@
   "expo": {
     "name": "Rfacto",
     "slug": "rfacto",
-    "version": "1.0.34",
+    "version": "1.0.35",
+    "newArchEnabled": true,
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "rfacto",
@@ -12,12 +13,15 @@
     },
     "ios": {
       "supportsTablet": true,
+      "buildNumber": "30",
       "bundleIdentifier": "com.rfacto.app",
       "icon": "./assets/images/icon.png",
       "usesAppleSignIn": true,
       "entitlements": {
         "aps-environment": "production",
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
       },
       "infoPlist": {
         "CFBundleDisplayName": "Rfacto",
@@ -28,7 +32,10 @@
         "NSMicrophoneUsageDescription": "Rfacto enregistre des notes vocales et passe des appels dans Messages.",
         "NSLocationWhenInUseUsageDescription": "Rfacto utilise votre position pour le suivi GPS d’un trajet en cours et les alertes de proximité.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Pendant un trajet ou une livraison active, Rfacto met à jour la position pour rassurer le client, même si l’écran est verrouillé. Le suivi s’arrête à l’arrivée.",
-        "UIBackgroundModes": ["remote-notification", "location"]
+        "UIBackgroundModes": [
+          "remote-notification",
+          "location"
+        ]
       },
       "config": {
         "usesNonExemptEncryption": false
@@ -37,6 +44,7 @@
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.rfacto.app",
+      "versionCode": 38,
       "adaptiveIcon": {
         "backgroundColor": "#0f6b4c",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -105,7 +113,9 @@
       [
         "expo-asset",
         {
-          "assets": ["./assets/videos/intro.mp4"]
+          "assets": [
+            "./assets/videos/intro.mp4"
+          ]
         }
       ],
       [

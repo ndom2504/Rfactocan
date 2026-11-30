@@ -26,6 +26,7 @@ export type MemberStatusItem = {
   mediaUrl?: string | null;
   mediaType?: string | null;
   viewCount?: number;
+  myEmoji?: string | null;
   expiresAt?: string;
   createdAt?: string;
   mine?: boolean;

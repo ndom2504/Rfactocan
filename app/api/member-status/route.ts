@@ -35,6 +35,7 @@ type StatusRow = {
   mirrored: boolean;
   expiresAt: Date;
   createdAt: Date;
+  myEmoji?: string | null;
   user?: {
     id: string;
     displayName: string;
@@ -51,6 +52,7 @@ function serializeItem(row: StatusRow, meId?: string) {
     mediaUrl: row.mediaUrl,
     mediaType: row.mediaType,
     viewCount: row.viewCount ?? 0,
+    myEmoji: row.myEmoji ?? null,
     mirrored: row.mirrored,
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
@@ -219,6 +221,34 @@ export async function GET() {
       orderBy: { createdAt: "asc" },
       take: 200,
     })) as StatusRow[];
+
+    try {
+      const ids = rows.map((r) => r.id);
+      if (ids.length) {
+        const mineReactions = await prisma.memberStatusReaction.findMany({
+          where: { statusId: { in: ids }, userId: session.id },
+          select: { statusId: true, emoji: true },
+        });
+        const emojiByStatus = new Map(
+          mineReactions.map((r) => [r.statusId, r.emoji])
+        );
+        const uniqueViews = await prisma.memberStatusView.groupBy({
+          by: ["statusId"],
+          where: { statusId: { in: ids } },
+          _count: { _all: true },
+        });
+        const viewsByStatus = new Map(
+          uniqueViews.map((r) => [r.statusId, r._count._all])
+        );
+        for (const row of rows) {
+          row.myEmoji = emojiByStatus.get(row.id) ?? null;
+          const unique = viewsByStatus.get(row.id);
+          if (typeof unique === "number") row.viewCount = unique;
+        }
+      }
+    } catch (error) {
+      console.error("[member-status] engagement", error);
+    }
 
     const groups = groupByUser(rows, session.id);
     const mineGroup = groups.find((g) => g.mine) ?? null;

@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { offeredSeats, SEAT_HOLDING_STATUSES } from "@/lib/booking-lane";
 import { notifyTripPassengersBackground } from "@/lib/listing-notify";
 import { lyftFromTripNotes } from "@/lib/lyft";
+import { publicAcceptedGoods } from "@/lib/encoded-notes";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
@@ -88,9 +89,15 @@ export async function GET(_request: Request, { params }: Params) {
     seatsTaken = held._sum.seatsCount ?? 0;
     seatsRemaining = Math.max(0, seatsOffered - seatsTaken);
   }
+  const goods = publicAcceptedGoods(rest.acceptedGoods);
   return NextResponse.json({
     trip: {
       ...rest,
+      acceptedGoods:
+        goods ||
+        (rest.acceptedGoods.trim().toLowerCase() === "passagers"
+          ? "Passagers"
+          : ""),
       discussionCount: _count.bookings,
       lyftKind: meta.kind,
       seatsOffered,

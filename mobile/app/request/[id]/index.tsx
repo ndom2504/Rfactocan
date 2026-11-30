@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
-import { api } from "@/lib/api";
+import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
+import { api, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { bookingStatusLabel, useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
@@ -29,6 +29,7 @@ type RequestDetail = {
   urgency: string;
   status: string;
   desiredDate?: string | null;
+  photos?: string[];
   user: { displayName: string };
 };
 
@@ -116,6 +117,24 @@ export default function RequestDetailScreen() {
           >
             {publicListingNotes(request.description)}
           </Text>
+          {request.photos && request.photos.length > 0 ? (
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
+                marginTop: 12,
+              }}
+            >
+              {request.photos.map((url) => (
+                <Image
+                  key={url}
+                  source={{ uri: mediaUrl(url) }}
+                  style={{ width: 96, height: 96, borderRadius: 10 }}
+                />
+              ))}
+            </View>
+          ) : null}
         </Card>
 
         {!isOwner ? (

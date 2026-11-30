@@ -79,10 +79,14 @@ function countryCode(value?: string | null) {
   return (value ?? "").trim().toUpperCase();
 }
 
-function isAfricanCountry(country?: string | null) {
+export function isAfricanCountry(country?: string | null) {
   const code = countryCode(country);
   if (!code) return false;
   return AFRICA.has(code) || code.includes("GABON");
+}
+
+export function allowsMobilePayout(country?: string | null) {
+  return isAfricanCountry(country);
 }
 
 function kycRequiredForCountry(country?: string | null) {

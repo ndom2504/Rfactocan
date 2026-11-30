@@ -16,7 +16,10 @@ import { formatDate, formatKg, formatMoney } from "@/lib/utils";
 import { getCountryName } from "@/lib/corridors";
 import { transportModeLabel, transportTypeLabel } from "@/lib/transport";
 import { parseCarrierFromNotes } from "@/lib/vehicle-notes";
-import { publicListingNotes } from "@/lib/encoded-notes";
+import {
+  publicAcceptedGoods,
+  publicListingNotes,
+} from "@/lib/encoded-notes";
 import { negotiationLabel } from "@/lib/negotiation";
 import { isIdentityVerificationEnabled } from "@/lib/kyc-policy";
 import { RoutePreview } from "@/components/route-preview";
@@ -73,6 +76,7 @@ export default async function TripDetailPage({ params }: Props) {
   const { vehicle, commercial } = parseCarrierFromNotes(trip.notes);
   const route = parseRouteFromText(trip.notes);
   const { notes: visibleNotes } = publicListingNotes(trip.notes);
+  const visibleGoods = publicAcceptedGoods(trip.acceptedGoods);
   const fare = parseQuoteFromText(trip.notes);
   const isCourse = lyftFromTripNotes(trip.notes).kind === "course";
   let seatsRemaining = 0;
@@ -202,10 +206,12 @@ export default async function TripDetailPage({ params }: Props) {
         ) : null}
 
         <dl className="mt-6 space-y-3 text-sm">
-          <div>
-            <dt className="text-[var(--muted)]">{t(locale, "accepted_goods")}</dt>
-            <dd>{trip.acceptedGoods}</dd>
-          </div>
+          {visibleGoods ? (
+            <div>
+              <dt className="text-[var(--muted)]">{t(locale, "accepted_goods")}</dt>
+              <dd>{visibleGoods}</dd>
+            </div>
+          ) : null}
           {vehicle && (
             <div>
               <dt className="text-[var(--muted)]">{t(locale, "vehicle_section")}</dt>

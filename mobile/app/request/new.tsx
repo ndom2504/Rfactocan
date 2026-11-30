@@ -1,8 +1,18 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { Chip, ChipRow } from "@/components/chip";
-import { api } from "@/lib/api";
+import { api, mediaUrl, uploadFile } from "@/lib/api";
+import { IOS_IMAGE_PICKER, prepareImageUpload } from "@/lib/prepare-image";
 import { encodeLyftText } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import {
@@ -44,6 +54,9 @@ export default function NewRequestScreen() {
   const [route, setRoute] = useState<RoutePath | null>(null);
   const [quoteCurrency, setQuoteCurrency] = useState<MoneyCurrency>("CAD");
   const [weightKg, setWeightKg] = useState(isRide ? "1" : "5");
+  const [parcelUrgency, setParcelUrgency] = useState<
+    "LOW" | "NORMAL" | "HIGH" | "URGENT"
+  >("NORMAL");
 
   useEffect(() => {
     void api<{
@@ -59,6 +72,16 @@ export default function NewRequestScreen() {
   const [transportType, setTransportType] = useState("CAR");
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const measured = route ? withRouteMetrics(route) : null;
+  const unitCount = Number(weightKg.replace(",", ".")) || 1;
+  const parcelCategory: "small" | "medium" | "large" | undefined = !isRide
+    ? unitCount <= 2
+      ? "small"
+      : unitCount <= 5
+        ? "medium"
+        : unitCount <= 10
+          ? "large"
+          : undefined
+    : undefined;
   const requestQuote = useServerQuote(
     measured
       ? {
@@ -70,13 +93,51 @@ export default function NewRequestScreen() {
           currency: quoteCurrency,
           distanceKm: measured.distanceKm ?? 0,
           durationMin: measured.durationMin ?? 1,
-          units: Number(weightKg.replace(",", ".")) || 1,
+          units: unitCount,
+          listedSeats: isRide ? unitCount : undefined,
+          parcelCategory,
+          extras: isRide
+            ? undefined
+            : {
+                urgent:
+                  parcelUrgency === "URGENT" || parcelUrgency === "HIGH",
+              },
         }
       : null
   );
   const [description, setDescription] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  async function pickParcelPhoto() {
+    if (photos.length >= 5) return;
+    setError("");
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError(t("vehicle_photo_denied"));
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync(IOS_IMAGE_PICKER);
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    setUploading(true);
+    try {
+      const uploaded = await uploadFile(
+        "/api/upload",
+        await prepareImageUpload({
+          ...asset,
+          fileName: asset.fileName || `colis-${Date.now()}.jpg`,
+        })
+      );
+      setPhotos((current) => [...current, uploaded.url].slice(0, 5));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("retry"));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function submitParcel() {
     setLoading(true);
@@ -123,7 +184,8 @@ export default function NewRequestScreen() {
               ),
               requestQuote
             ) ?? "",
-          urgency: "NORMAL",
+          urgency: isRide ? "NORMAL" : parcelUrgency,
+          photos: isRide ? [] : photos,
         }),
       });
       router.replace(`/request/${data.request.id}`);
@@ -172,23 +234,129 @@ export default function NewRequestScreen() {
                     : t("map_pickup")
                 }
               />
-              <QuoteCard
-                quote={requestQuote}
-                perspective="client"
-                kind={isRide ? "course" : "colis"}
-              />
               <Field
                 label={isRide ? t("lyft_seats") : "Poids (kg)"}
                 keyboardType="decimal-pad"
                 value={weightKg}
                 onChangeText={setWeightKg}
               />
+              {!isRide ? (
+                <>
+                  <Muted>
+                    {parcelCategory === "small"
+                      ? "Petit colis (≤ 2 kg)"
+                      : parcelCategory === "medium"
+                        ? "Colis moyen (≤ 5 kg)"
+                        : parcelCategory === "large"
+                          ? "Grand colis (≤ 10 kg)"
+                          : "Poids max 10 kg pour l’estimation automatique."}
+                  </Muted>
+                  <ChipRow>
+                    {(
+                      [
+                        ["LOW", "Normal"],
+                        ["HIGH", "Urgent"],
+                      ] as const
+                    ).map(([code, label]) => (
+                      <Chip
+                        key={code}
+                        label={label}
+                        selected={
+                          code === "LOW"
+                            ? parcelUrgency === "LOW" ||
+                              parcelUrgency === "NORMAL"
+                            : parcelUrgency === "HIGH" ||
+                              parcelUrgency === "URGENT"
+                        }
+                        onPress={() =>
+                          setParcelUrgency(code === "LOW" ? "NORMAL" : "HIGH")
+                        }
+                      />
+                    ))}
+                  </ChipRow>
+                </>
+              ) : null}
               <Field
                 label="Description"
                 value={description}
                 onChangeText={setDescription}
                 multiline
-                placeholder="Documents et vêtements pour la famille…"
+                placeholder={
+                  isRide
+                    ? "Heure souhaitée, bagages, précisions pour le conducteur…"
+                    : "Documents, vêtements, dimensions approximatives…"
+                }
+              />
+              {!isRide ? (
+                <View style={{ marginBottom: 12, gap: 8 }}>
+                  <Text
+                    style={{
+                      color: colors.foreground,
+                      fontWeight: "700",
+                      fontSize: 14,
+                    }}
+                  >
+                    {t("parcel_photos")}
+                  </Text>
+                  <Button
+                    label={
+                      uploading
+                        ? t("uploading")
+                        : photos.length >= 5
+                          ? t("parcel_photos")
+                          : t("add_photo")
+                    }
+                    variant="outline"
+                    onPress={() => void pickParcelPhoto()}
+                    loading={uploading}
+                    disabled={uploading || photos.length >= 5}
+                  />
+                  {photos.length > 0 ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 8,
+                      }}
+                    >
+                      {photos.map((url) => (
+                        <View key={url} style={{ width: 88 }}>
+                          <Image
+                            source={{ uri: mediaUrl(url) }}
+                            style={{
+                              width: 88,
+                              height: 88,
+                              borderRadius: 10,
+                            }}
+                          />
+                          <Pressable
+                            onPress={() =>
+                              setPhotos((current) =>
+                                current.filter((item) => item !== url)
+                              )
+                            }
+                            style={{ marginTop: 4 }}
+                          >
+                            <Text
+                              style={{
+                                color: colors.danger,
+                                fontWeight: "700",
+                                fontSize: 12,
+                              }}
+                            >
+                              {t("remove_photo")}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+              <QuoteCard
+                quote={requestQuote}
+                perspective="client"
+                kind={isRide ? "course" : "colis"}
               />
               <ErrorText>{error}</ErrorText>
               <Button label="Publier" onPress={submitParcel} loading={loading} />

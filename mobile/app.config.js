@@ -24,16 +24,11 @@ if (iosUrlScheme) {
   ]);
 }
 
-const mapboxDownloadToken = (
-  process.env.MAPBOX_DOWNLOADS_TOKEN || process.env.EAS_TOKEN_MAPBOX || ""
-).trim();
+plugins.unshift("./plugins/with-mapbox-env.js");
 plugins.push([
   "@rnmapbox/maps",
   {
     RNMapboxMapsVersion: "11.33.0",
-    ...(mapboxDownloadToken
-      ? { RNMapboxMapsDownloadToken: mapboxDownloadToken }
-      : {}),
   },
 ]);
 

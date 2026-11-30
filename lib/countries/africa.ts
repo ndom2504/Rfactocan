@@ -63,3 +63,8 @@ export function isAfricanCountry(country?: string | null): boolean {
   if (AFRICA_COUNTRY_CODES.has(code)) return true;
   return code.includes("GABON") || code.includes("AFRIQUE");
 }
+
+/** Mobile Money withdrawal is Africa-only; CA / Americas / Europe use a bank account. */
+export function allowsMobilePayout(country?: string | null): boolean {
+  return isAfricanCountry(country);
+}

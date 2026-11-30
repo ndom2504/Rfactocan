@@ -467,17 +467,17 @@ const dict = {
     view_product: "Voir le produit",
     payout_channel: "Canal de retrait (portefeuille)",
     payout_channel_hint:
-      "Afrique / petite clientèle : Mobile Money. Canada : Interac e-Transfer pour les services (sans Stripe). Gros volumes carte : Stripe Connect.",
+      "Afrique : Mobile Money ou compte bancaire. Canada, Amérique et Europe : compte bancaire uniquement.",
     payout_bank: "Compte bancaire",
     payout_mobile: "Mobile Money",
     wallet_title: "Portefeuille Rfacto",
     wallet_lead:
-      "Liez Interac (Canada) ou Mobile Money (Afrique) pour recevoir vos paiements services et retirer vos gains Héraut. Stripe Connect reste optionnel pour la carte bancaire.",
+      "Afrique : liez un Mobile Money ou un compte bancaire. Canada, Amérique et Europe : compte bancaire uniquement pour les retraits. Stripe Connect reste optionnel pour la carte.",
     wallet_save_link: "Enregistrer mon compte de retrait",
     wallet_linked_ok: "Compte de retrait lié au portefeuille.",
     wallet_save_error: "Impossible d’enregistrer le canal de retrait.",
     wallet_bank_manual_hint:
-      "Compte bancaire local (virement) — utile en Afrique. Au Canada, préférez Interac ci-dessus ; Stripe Connect ci-dessous sert surtout aux paiements carte.",
+      "Compte bancaire local (virement). Requis pour les retraits au Canada, en Amérique et en Europe.",
     wallet_bank_holder: "Titulaire du compte",
     wallet_bank_holder_ph: "Nom complet tel qu’en banque",
     wallet_bank_name: "Banque",
@@ -491,7 +491,7 @@ const dict = {
     wallet_withdraw_ok_manual:
       "Demande enregistrée. L’équipe envoie le montant sur votre Mobile Money ou compte bancaire.",
     wallet_withdraw_need_link:
-      "Liez d’abord un Mobile Money ou un compte bancaire dans Profil.",
+      "Liez d’abord un compte de retrait dans Profil (banque, ou Mobile Money en Afrique).",
     payout_mobile_money: "Mobile Money",
     payout_orange: "Orange Money",
     payout_moov: "Moov Money",
@@ -500,9 +500,9 @@ const dict = {
     payout_mpesa: "M-Pesa (Vodacom / MPSA)",
     payout_interac: "Interac",
     payout_provider: "Opérateur / réseau",
-    payout_identifier: "Identifiant (téléphone ou courriel Interac)",
+    payout_identifier: "Numéro Mobile Money",
     payout_identifier_hint:
-      "Numéro Mobile Money (avec indicatif pays) ou courriel Interac. Enregistré sur votre compte pour les retraits.",
+      "Numéro Mobile Money avec indicatif pays. Uniquement pour les retraits en Afrique.",
     payout_mobile_saved: "Compte de retrait prêt.",
     country: "Pays",
     country_detecting: "Détection du pays…",
@@ -1818,7 +1818,7 @@ const dict = {
     identity_doc_other: "Autre pièce",
     bank_section_title: "2. Compte bancaire Stripe",
     bank_section_hint:
-      "Indépendant de l’identité Rfacto. Stripe demandera ses propres pièces pour les virements carte. Au Canada, Interac suffit pour les services.",
+      "Indépendant de l’identité Rfacto. Stripe demandera ses propres pièces pour les virements carte. Au Canada, en Amérique et en Europe, le retrait se fait par compte bancaire.",
     payment_confirming:
       "Confirmation Stripe en cours… cette page se met à jour automatiquement.",
     payment_failed_hint:
@@ -2434,17 +2434,17 @@ const dict = {
     view_product: "View product",
     payout_channel: "Withdrawal channel (wallet)",
     payout_channel_hint:
-      "Africa / smaller volume: Mobile Money. Canada: Interac e-Transfer for services (no Stripe). Card at scale: Stripe Connect.",
+      "Africa: Mobile Money or bank account. Canada, the Americas and Europe: bank account only.",
     payout_bank: "Bank account",
     payout_mobile: "Mobile Money",
     wallet_title: "Rfacto wallet",
     wallet_lead:
-      "Link Interac (Canada) or Mobile Money (Africa) to receive service payments and withdraw Herald earnings. Stripe Connect is optional for card payments.",
+      "Africa: link Mobile Money or a bank account. Canada, the Americas and Europe: bank account only for withdrawals. Stripe Connect stays optional for cards.",
     wallet_save_link: "Save my payout account",
     wallet_linked_ok: "Payout account linked to your wallet.",
     wallet_save_error: "Could not save payout channel.",
     wallet_bank_manual_hint:
-      "Local bank details (wire) — useful in Africa. In Canada, prefer Interac above; Stripe Connect below is mainly for card payments.",
+      "Local bank details (wire). Required for withdrawals in Canada, the Americas and Europe.",
     wallet_bank_holder: "Account holder",
     wallet_bank_holder_ph: "Full name as on the bank account",
     wallet_bank_name: "Bank",
@@ -2458,7 +2458,7 @@ const dict = {
     wallet_withdraw_ok_manual:
       "Request saved. The team will send funds to your Mobile Money or bank account.",
     wallet_withdraw_need_link:
-      "First link Mobile Money or a bank account in Profile.",
+      "First link a payout account in Profile (bank, or Mobile Money in Africa).",
     payout_mobile_money: "Mobile Money",
     payout_orange: "Orange Money",
     payout_moov: "Moov Money",
@@ -2467,9 +2467,9 @@ const dict = {
     payout_mpesa: "M-Pesa (Vodacom / MPSA)",
     payout_interac: "Interac",
     payout_provider: "Provider / network",
-    payout_identifier: "Identifier (phone or Interac email)",
+    payout_identifier: "Mobile Money number",
     payout_identifier_hint:
-      "Mobile Money number (with country code) or Interac email. Saved on your account for withdrawals.",
+      "Mobile Money number with country code. Africa withdrawals only.",
     payout_mobile_saved: "Payout account ready.",
     country: "Country",
     country_detecting: "Detecting country…",
@@ -3775,7 +3775,7 @@ const dict = {
     identity_doc_other: "Other document",
     bank_section_title: "2. Stripe bank account",
     bank_section_hint:
-      "Independent from Rfacto identity. Stripe will ask for its own documents for card payouts. In Canada, Interac is enough for services.",
+      "Independent from Rfacto identity. Stripe will ask for its own documents for card payouts. In Canada, the Americas and Europe, withdrawals use a bank account.",
     payment_confirming:
       "Stripe confirmation in progress… this page updates automatically.",
     payment_failed_hint: "The previous payment failed. You can try again.",

@@ -17,9 +17,11 @@ import type {
   CountryPayment,
   ServiceCategory,
 } from "@/lib/countries/types";
+import { allowsMobilePayout, isAfricanCountry } from "@/lib/countries/africa";
 import { COUNTRIES } from "@/lib/corridors";
 import type { MoneyCurrency } from "@/lib/currency";
 import type { TransportMode } from "@/lib/transport";
+import type { PayoutProvider } from "@/lib/user-intent";
 
 export type { CountryConfig, CountryPayment, ServiceCategory };
 export {
@@ -30,6 +32,16 @@ export {
   SERVICE_LABELS_EN,
   SERVICE_LABELS_FR,
 };
+export { allowsMobilePayout, isAfricanCountry };
+
+const MOBILE_PAYOUT_PROVIDERS: PayoutProvider[] = [
+  "mobile_money",
+  "orange_money",
+  "moov_money",
+  "mtn_momo",
+  "airtel_money",
+  "mpesa_vodacom",
+];
 
 function normalizeCode(code?: string | null): string {
   return (code ?? "").trim().toUpperCase();
@@ -70,6 +82,16 @@ export function servicesForCountry(code?: string | null): ServiceCategory[] {
 
 export function paymentsForCountry(code?: string | null): CountryPayment[] {
   return getCountryConfig(code).payments;
+}
+
+/** Operators shown on the withdrawal form (Africa only; Interac is not a payout channel). */
+export function mobilePayoutProvidersForCountry(
+  code?: string | null
+): PayoutProvider[] {
+  if (!allowsMobilePayout(code)) return [];
+  const payments = paymentsForCountry(code);
+  const allowed = MOBILE_PAYOUT_PROVIDERS.filter((p) => payments.includes(p));
+  return allowed.length > 0 ? allowed : ["mobile_money"];
 }
 
 export function transportModesForCountry(

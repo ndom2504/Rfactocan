@@ -87,10 +87,14 @@ export function stripQuoteText(text: string | null | undefined): string {
   const start = raw.indexOf(MARKER);
   if (start < 0) return raw;
   const afterStart = start + MARKER.length;
-  const end = raw.indexOf(MARKER, afterStart);
-  if (end < 0) return raw;
+  let end = raw.indexOf(MARKER, afterStart);
+  if (end < 0) {
+    const trunc = raw.search(/\[\[RFACTO_Q(?!UOTE\]\])/i);
+    end = trunc > start ? trunc : raw.length;
+  }
   const before = raw.slice(0, start).trim();
-  const after = raw.slice(end + MARKER.length).trim();
+  const after =
+    end >= raw.length ? "" : raw.slice(end).replace(/^\[\[RFACTO_[^\]]*\]?\]?/, "").trim();
   return [before, after].filter(Boolean).join("\n").trim();
 }
 

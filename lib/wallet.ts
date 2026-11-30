@@ -6,6 +6,7 @@ import {
   heraldPayoutMinCents,
   payoutHeraldAccrued,
 } from "@/lib/herald-commissions";
+import { allowsMobilePayout } from "@/lib/countries";
 import type { PayoutChannel, PayoutProvider } from "@/lib/user-intent";
 import { travelerCanReceivePayments } from "@/lib/connect";
 import { userSatisfiesKyc } from "@/lib/kyc-policy";
@@ -116,7 +117,16 @@ export async function saveWalletPayoutDestination(
   userId: string,
   input: WalletPayoutDestinationInput
 ) {
-  const channel = input.payoutChannel;
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { country: true },
+  });
+  let channel = input.payoutChannel;
+  if (channel === "mobile" && !allowsMobilePayout(existing?.country)) {
+    throw new Error(
+      "Le Mobile Money n’est disponible qu’en Afrique. Pour le Canada, l’Amérique et l’Europe, enregistrez un compte bancaire."
+    );
+  }
   if (channel === "mobile") {
     const id = input.payoutIdentifier?.trim() ?? "";
     if (id.length < 6) {
@@ -230,12 +240,24 @@ export async function requestHeraldWithdrawal(
   }
 
   const dest = selectPayoutFields(user);
-  const channel = dest.payoutChannel;
+  let channel = dest.payoutChannel;
+  if (channel === "mobile" && !allowsMobilePayout(user.country)) {
+    if (dest.canWithdrawBankManual || dest.canWithdrawStripe) {
+      channel = "bank";
+    } else {
+      return {
+        ok: false as const,
+        error:
+          "Pour le Canada, l’Amérique et l’Europe, le retrait se fait uniquement par compte bancaire. Mettez à jour votre portefeuille.",
+      };
+    }
+  }
   if (!channel) {
     return {
       ok: false as const,
-      error:
-        "Liez un compte mobile money ou un compte bancaire dans Profil avant de retirer.",
+      error: allowsMobilePayout(user.country)
+        ? "Liez un compte Mobile Money ou un compte bancaire dans Profil avant de retirer."
+        : "Liez un compte bancaire dans Profil avant de retirer.",
     };
   }
 

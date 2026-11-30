@@ -69,16 +69,17 @@ export function InteractiveRouteMap({
     };
   }, [uri, headers.Authorization]);
 
+  const frame = {
+    width: "100%" as const,
+    aspectRatio: 2,
+    alignSelf: "stretch" as const,
+    flexGrow: 1,
+    backgroundColor: colors.surface2,
+  };
   if (!headers.Authorization || (!failed && !dataUri)) {
     return (
       <View
-        style={{
-          height: 280,
-          width: "100%",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.surface2,
-        }}
+        style={[frame, { alignItems: "center", justifyContent: "center" }]}
       >
         <Text style={{ color: colors.muted }}>{t("map_loading")}</Text>
       </View>
@@ -86,7 +87,7 @@ export function InteractiveRouteMap({
   }
 
   return (
-    <View style={{ height: 280, width: "100%", backgroundColor: colors.surface2 }}>
+    <View style={frame}>
       {failed || !dataUri ? (
         <View
           style={{

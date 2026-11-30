@@ -1,6 +1,6 @@
 import type { CountryConfig } from "@/lib/countries/types";
 
-/** Canada — siège / paiements carte & Interac. */
+/** Canada — siège / retraits bancaires (Stripe ou virement). */
 export const CA: CountryConfig = {
   code: "CA",
   name: "Canada",
@@ -30,7 +30,7 @@ export const CA: CountryConfig = {
     "service_public",
     "autre",
   ],
-  payments: ["stripe", "interac", "bank"],
+  payments: ["stripe", "bank"],
   transportModes: ["AIR", "ROAD", "RAIL", "SEA"],
   communityWhatsApp: "RFacto Canada",
   features: { kycRequired: true, escrow: true },

@@ -304,7 +304,7 @@ export async function GET(request: Request) {
           seatsOffered:
             meta.kind === "course" ? Number(trip.weightKg) : null,
         }),
-        notes: notes || trip.acceptedGoods || "",
+        notes: notes || publicListingNotes(trip.acceptedGoods).notes || "",
       }),
       attachments: [mapAttachment, vehiclePhoto].filter(
         (item): item is CommunityAttachment => Boolean(item)

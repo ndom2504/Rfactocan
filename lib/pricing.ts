@@ -91,5 +91,6 @@ export function quoteWithConfig(
     bookingFee: 0,
     extras,
     category: raw.category.id,
+    distanceKm: input.distanceKm,
   };
 }

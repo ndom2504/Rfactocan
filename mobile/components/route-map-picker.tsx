@@ -225,7 +225,9 @@ export function RouteMapPicker({
       </View>
       <View
         style={{
-          height: 280,
+          width: "100%",
+          aspectRatio: 2,
+          alignSelf: "stretch",
           borderRadius: 14,
           overflow: "hidden",
           backgroundColor: colors.surface,

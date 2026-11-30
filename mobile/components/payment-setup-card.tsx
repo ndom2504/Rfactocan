@@ -4,7 +4,11 @@ import * as DocumentPicker from "expo-document-picker";
 import { Chip, ChipRow } from "@/components/chip";
 import { Button, ErrorText, Field } from "@/components/ui";
 import { api, postMultipart } from "@/lib/api";
-import { isIdentityVerificationEnabled, userSatisfiesKyc } from "@/lib/kyc";
+import {
+  allowsMobilePayout,
+  isIdentityVerificationEnabled,
+  userSatisfiesKyc,
+} from "@/lib/kyc";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
@@ -49,7 +53,6 @@ const PROVIDERS: { id: PayoutProvider; key: DictKey }[] = [
   { id: "mtn_momo", key: "payout_mtn" },
   { id: "airtel_money", key: "payout_airtel" },
   { id: "mpesa_vodacom", key: "payout_mpesa" },
-  { id: "interac", key: "payout_interac" },
 ];
 
 function kycRequiredFor(user: ProfileUser) {
@@ -80,7 +83,7 @@ export function PaymentSetupCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [channel, setChannel] = useState<PayoutChannel>("mobile");
+  const [channel, setChannel] = useState<PayoutChannel>("bank");
   const [provider, setProvider] = useState<PayoutProvider>("mobile_money");
   const [identifier, setIdentifier] = useState("");
   const [bankName, setBankName] = useState("");
@@ -93,7 +96,11 @@ export function PaymentSetupCard({
   useEffect(() => {
     void (async () => {
       const prefs = await loadUserIntent();
-      setChannel(prefs.payoutChannel);
+      setChannel(
+        prefs.payoutChannel === "mobile" && !allowsMobilePayout(user.country)
+          ? "bank"
+          : prefs.payoutChannel
+      );
       setProvider(prefs.payoutProvider);
       setIdentifier(prefs.payoutIdentifier);
       setBankName(prefs.payoutBankName);
@@ -114,7 +121,14 @@ export function PaymentSetupCard({
         }>("/api/wallet");
         const dest = data.destination;
         if (!dest) return;
-        if (dest.payoutChannel) setChannel(dest.payoutChannel);
+        if (dest.payoutChannel) {
+          const mobileOk = allowsMobilePayout(user.country);
+          setChannel(
+            dest.payoutChannel === "mobile" && !mobileOk
+              ? "bank"
+              : dest.payoutChannel
+          );
+        }
         if (dest.payoutProvider) setProvider(dest.payoutProvider);
         if (dest.payoutIdentifier) setIdentifier(dest.payoutIdentifier);
         if (dest.payoutBankName) setBankName(dest.payoutBankName);
@@ -125,8 +139,10 @@ export function PaymentSetupCard({
         /* keep local */
       }
     })();
-  }, [user.id]);
+  }, [user.id, user.country]);
 
+  const allowMobile = allowsMobilePayout(user.country);
+  const effectiveChannel = allowMobile ? channel : "bank";
   const kycDone = userPassesKyc(user);
   const stripeDone = Boolean(
     user.stripeConnectChargesEnabled && user.stripeConnectPayoutsEnabled
@@ -135,7 +151,7 @@ export function PaymentSetupCard({
 
   async function persistLocal() {
     await saveUserIntent({
-      payoutChannel: channel,
+      payoutChannel: effectiveChannel,
       payoutProvider: provider,
       payoutIdentifier: identifier,
       payoutBankName: bankName,
@@ -154,7 +170,7 @@ export function PaymentSetupCard({
       await api("/api/wallet", {
         method: "PUT",
         body: JSON.stringify({
-          payoutChannel: channel,
+          payoutChannel: effectiveChannel,
           payoutProvider: provider,
           payoutIdentifier: identifier || null,
           payoutBankName: bankName || null,
@@ -415,26 +431,32 @@ export function PaymentSetupCard({
       <Text style={{ fontWeight: "700", marginBottom: 8, color: colors.foreground }}>
         {t("payout_channel")}
       </Text>
-      <ChipRow>
-        <Chip
-          label={t("payout_mobile")}
-          selected={channel === "mobile"}
-          onPress={() => {
-            setChannel("mobile");
-            void persistLocal();
-          }}
-        />
-        <Chip
-          label={t("payout_bank")}
-          selected={channel === "bank"}
-          onPress={() => {
-            setChannel("bank");
-            void persistLocal();
-          }}
-        />
-      </ChipRow>
+      {allowMobile ? (
+        <ChipRow>
+          <Chip
+            label={t("payout_mobile")}
+            selected={effectiveChannel === "mobile"}
+            onPress={() => {
+              setChannel("mobile");
+              void persistLocal();
+            }}
+          />
+          <Chip
+            label={t("payout_bank")}
+            selected={effectiveChannel === "bank"}
+            onPress={() => {
+              setChannel("bank");
+              void persistLocal();
+            }}
+          />
+        </ChipRow>
+      ) : (
+        <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 8 }}>
+          {t("wallet_bank_manual_hint")}
+        </Text>
+      )}
 
-      {channel === "mobile" ? (
+      {effectiveChannel === "mobile" ? (
         <View style={{ marginTop: 12 }}>
           <Text style={{ fontWeight: "700", marginBottom: 8, color: colors.foreground }}>
             {t("payout_provider")}

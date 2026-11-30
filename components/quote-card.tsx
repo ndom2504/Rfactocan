@@ -149,6 +149,21 @@ export function QuoteCard({
               ) : null}
             </ul>
           ) : null}
+          {kind === "colis" && quote.category ? (
+            <p className="text-xs text-[var(--muted)]">
+              {quote.category === "small"
+                ? "Petit colis"
+                : quote.category === "medium"
+                  ? "Colis moyen"
+                  : quote.category === "large"
+                    ? "Grand colis"
+                    : quote.category}
+              {quote.units ? ` · ${quote.units} kg` : ""}
+              {quote.distanceKm
+                ? ` · ${Math.round(quote.distanceKm)} km`
+                : ""}
+            </p>
+          ) : null}
           <p className="text-xs text-[var(--muted)]">{t("quote_hint")}</p>
         </>
       )}

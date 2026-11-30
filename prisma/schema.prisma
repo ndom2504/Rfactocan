@@ -313,6 +313,8 @@ model User {
   callsAsCallee             Call[]                  @relation("CallCallee")
   directMessageReactions    DirectMessageReaction[]
   memberStatuses            MemberStatus[]
+  memberStatusViews         MemberStatusView[]      @relation("MemberStatusViewer")
+  memberStatusReactions     MemberStatusReaction[]
 
   @@index([referredById])
   @@index([ambassadorRequestStatus])
@@ -1386,9 +1388,44 @@ model MemberStatus {
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  views     MemberStatusView[]
+  reactions MemberStatusReaction[]
 
   @@index([userId, expiresAt])
   @@index([expiresAt])
   @@index([kind, expiresAt])
+}
+
+/// Unique viewers of a 24h story (owner can see who watched).
+model MemberStatusView {
+  id        String   @id @default(cuid())
+  statusId  String
+  viewerId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  status MemberStatus @relation(fields: [statusId], references: [id], onDelete: Cascade)
+  viewer User         @relation("MemberStatusViewer", fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([statusId, viewerId])
+  @@index([statusId, createdAt])
+  @@index([viewerId])
+}
+
+/// One emoji reaction per user per story.
+model MemberStatusReaction {
+  id        String   @id @default(cuid())
+  statusId  String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  status MemberStatus @relation(fields: [statusId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([statusId, userId])
+  @@index([statusId])
+  @@index([userId])
 }

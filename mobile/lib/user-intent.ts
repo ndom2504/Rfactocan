@@ -32,7 +32,7 @@ export const DEFAULT_USER_INTENT: UserIntentPrefs = {
   primaryIntent: "both",
   carrierType: "particulier",
   orderIntent: "envoyer",
-  payoutChannel: "mobile",
+  payoutChannel: "bank",
   payoutProvider: "mobile_money",
   payoutIdentifier: "",
   payoutBankName: "",
