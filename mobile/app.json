@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rfacto",
     "slug": "rfacto",
-    "version": "1.0.35",
+    "version": "1.0.36",
     "newArchEnabled": true,
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -13,7 +13,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "30",
+      "buildNumber": "31",
       "bundleIdentifier": "com.rfacto.app",
       "icon": "./assets/images/icon.png",
       "usesAppleSignIn": true,
@@ -44,7 +44,7 @@
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.rfacto.app",
-      "versionCode": 38,
+      "versionCode": 39,
       "adaptiveIcon": {
         "backgroundColor": "#0f6b4c",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
