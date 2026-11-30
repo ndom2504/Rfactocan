@@ -24,7 +24,10 @@ export function useServerQuote(input: QuoteInput | null) {
     const timer = setTimeout(() => {
       void api<{ quote?: QuoteBreakdown }>("/api/quote", {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify({
+          ...input,
+          durationMin: Math.max(1, input.durationMin || 1),
+        }),
       })
         .then((data) => setQuote(data.quote ?? null))
         .catch(() => setQuote(null));

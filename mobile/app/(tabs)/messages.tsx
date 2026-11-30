@@ -363,7 +363,7 @@ export default function MessagesScreen() {
     // WhatsApp-style: start at oldest, advance through every story
     setStoryFeed({
       userId: group.userId,
-      mine: Boolean(group.mine),
+      mine: Boolean(group.mine) || group.userId === user?.id,
       author: group.author,
       items: toStoryFeedItems(all),
       startIndex: 0,

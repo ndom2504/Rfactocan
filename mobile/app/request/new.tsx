@@ -276,6 +276,11 @@ export default function NewRequestScreen() {
                   </ChipRow>
                 </>
               ) : null}
+              <QuoteCard
+                quote={requestQuote}
+                perspective="client"
+                kind={isRide ? "course" : "colis"}
+              />
               <Field
                 label="Description"
                 value={description}
@@ -353,11 +358,6 @@ export default function NewRequestScreen() {
                   ) : null}
                 </View>
               ) : null}
-              <QuoteCard
-                quote={requestQuote}
-                perspective="client"
-                kind={isRide ? "course" : "colis"}
-              />
               <ErrorText>{error}</ErrorText>
               <Button label="Publier" onPress={submitParcel} loading={loading} />
             </>

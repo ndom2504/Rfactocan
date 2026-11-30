@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, mediaUrl } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import {
   DM_REACTION_EMOJIS,
   type ReactionSummary,
@@ -117,6 +118,7 @@ export default function StoryViewerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const { user } = useAuth();
   const initial = useMemo(() => getStoryFeed(), []);
   const [items, setItems] = useState<StoryFeedItem[]>(initial?.items ?? []);
   const [index, setIndex] = useState(initial?.startIndex ?? 0);
@@ -132,8 +134,10 @@ export default function StoryViewerScreen() {
   const [myEmoji, setMyEmoji] = useState<string | null>(
     initial?.items?.[initial.startIndex ?? 0]?.myEmoji ?? null
   );
-  const mine = Boolean(initial?.mine);
   const authorUserId = initial?.userId || initial?.author?.id || "";
+  const mine =
+    Boolean(initial?.mine) ||
+    Boolean(user?.id && authorUserId && user.id === authorUserId);
   const authorName = initial?.author?.displayName || "Rfacto";
   const authorAvatar = initial?.author?.avatarUrl;
   const paused = holdPaused || sheetOpen || inputFocused || sending;
@@ -193,7 +197,7 @@ export default function StoryViewerScreen() {
           myEmoji?: string | null;
           reactions?: ReactionSummary[];
           viewers?: StoryViewerRow[] | null;
-        }>(`/api/member-status/${statusId}/view`);
+        }>(`/api/member-status/${statusId}/engagement`);
         setReactions(data.reactions ?? []);
         setMyEmoji(data.myEmoji ?? null);
         setViewers(data.viewers ?? null);
@@ -450,10 +454,17 @@ export default function StoryViewerScreen() {
               <Text style={{ color: "#fff", fontWeight: "800", fontSize: 15 }}>
                 {mine ? t("messages_my_status") : authorName}
               </Text>
+              <Pressable
+              onPress={() => {
+                if (mine) setSheetOpen(true);
+              }}
+              disabled={!mine}
+            >
               <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: 12 }}>
                 {mine ? viewLabel : `${index + 1}/${items.length}`}
                 {mine ? ` · ${index + 1}/${items.length}` : ""}
               </Text>
+            </Pressable>
             </View>
           </Pressable>
           {mine ? (
@@ -629,16 +640,17 @@ export default function StoryViewerScreen() {
         transparent
         onRequestClose={() => setSheetOpen(false)}
       >
-        <Pressable style={{ flex: 1 }} onPress={() => setSheetOpen(false)} />
-        <View
-          style={{
-            maxHeight: "58%",
-            backgroundColor: "#121212",
-            borderTopLeftRadius: 18,
-            borderTopRightRadius: 18,
-            paddingBottom: insets.bottom + 12,
-          }}
-        >
+        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setSheetOpen(false)} />
+          <View
+            style={{
+              maxHeight: "62%",
+              backgroundColor: "#121212",
+              borderTopLeftRadius: 18,
+              borderTopRightRadius: 18,
+              paddingBottom: insets.bottom + 12,
+            }}
+          >
           <View
             style={{
               alignSelf: "center",
@@ -704,6 +716,7 @@ export default function StoryViewerScreen() {
               </Pressable>
             )}
           />
+          </View>
         </View>
       </Modal>
     </KeyboardAvoidingView>
