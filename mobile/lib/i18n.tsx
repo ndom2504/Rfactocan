@@ -523,7 +523,9 @@ const FR = {
   language: "Langue",
   lang_fr: "Français",
   lang_en: "English",
-  preferred_currency: "Devise préférée",
+  preferred_currency: "Devise du compte",
+  preferred_currency_hint:
+    "Appliquée automatiquement selon le pays de votre profil (ex. Canada → CAD).",
   theme_mode: "Apparence",
   theme_system: "Système",
   theme_light: "Clair",
@@ -1499,7 +1501,9 @@ const EN: Record<keyof typeof FR, string> = {
   language: "Language",
   lang_fr: "Français",
   lang_en: "English",
-  preferred_currency: "Preferred currency",
+  preferred_currency: "Account currency",
+  preferred_currency_hint:
+    "Applied automatically from your profile country (e.g. Canada → CAD).",
   theme_mode: "Appearance",
   theme_system: "System",
   theme_light: "Light",

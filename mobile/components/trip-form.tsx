@@ -7,7 +7,7 @@ import { Button, ErrorText, Field, Muted } from "@/components/ui";
 import { api, mediaUrl, uploadFile } from "@/lib/api";
 import { IOS_IMAGE_PICKER, prepareImageUpload } from "@/lib/prepare-image";
 import {
-  CURRENCY_OPTIONS,
+  currencyForCountry,
   currencyForUser,
   type MoneyCurrency,
 } from "@/lib/currency";
@@ -255,6 +255,10 @@ export function TripForm({
   }, [quote?.listedUnitPrice, priceTouched]);
 
   useEffect(() => {
+    if (measured?.from.country) {
+      setCurrency(currencyForCountry(measured.from.country));
+      return;
+    }
     if (mode !== "create") return;
     void api<{
       user?: { preferredCurrency?: string; country?: string | null };
@@ -265,7 +269,7 @@ export function TripForm({
         );
       })
       .catch(() => {});
-  }, [mode]);
+  }, [mode, measured?.from.country]);
 
   async function pickVehiclePhoto() {
     setError("");
@@ -638,18 +642,8 @@ export function TripForm({
           marginBottom: 6,
         }}
       >
-        {t("currency")}
+        {t("currency")} · {currency}
       </Text>
-      <ChipRow>
-        {CURRENCY_OPTIONS.map((code) => (
-          <Chip
-            key={code}
-            label={code}
-            selected={currency === code}
-            onPress={() => setCurrency(code)}
-          />
-        ))}
-      </ChipRow>
 
       {isRide ? null : (
       <Field

@@ -16,8 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
-import { CURRENCY_OPTIONS, resolveCheckoutCurrency } from "@/lib/currency";
+import { resolveCheckoutCurrency } from "@/lib/currency";
 import type { TransportMode } from "@/lib/transport";
 import { useI18n } from "@/components/locale-provider";
 
@@ -242,17 +241,21 @@ export default function EditTripPage({
           </div>
           <div className="space-y-2">
             <Label htmlFor="currency">{t("currency")}</Label>
-            <Select
+            <input
+              type="hidden"
               id="currency"
               name="currency"
-              defaultValue={trip.currency || "CAD"}
-            >
-              {CURRENCY_OPTIONS.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
+              value={resolveCheckoutCurrency(
+                trip.fromCountry || "CA",
+                trip.toCountry || trip.fromCountry || "CA"
+              )}
+            />
+            <p className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">
+              {resolveCheckoutCurrency(
+                trip.fromCountry || "CA",
+                trip.toCountry || trip.fromCountry || "CA"
+              )}
+            </p>
             <p className="text-xs text-[var(--muted)]">{t("trip_currency_hint")}</p>
           </div>
         </div>

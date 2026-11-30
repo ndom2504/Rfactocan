@@ -224,9 +224,9 @@ const dict = {
       "Par défaut : dollar canadien (CAD). Vous pouvez changer si besoin.",
     currency_from_user:
       "Selon le pays de votre compte (modifiable).",
-    preferred_currency: "Devise préférée",
+    preferred_currency: "Devise du compte",
     preferred_currency_hint:
-      "Devise de paiement sur Stripe. CAD = dollar canadien ($ CA), USD = dollar américain ($ US) — ce ne sont pas la même monnaie.",
+      "Appliquée automatiquement selon le pays de votre profil (ex. Canada → CAD).",
     trip_currency_hint:
       "Devise du prix / kg. CAD ($ CA) ≠ USD ($ US). L’expéditeur paiera dans sa devise préférée (conversion auto).",
     transport_mode: "Mode de transport",
@@ -2192,9 +2192,9 @@ const dict = {
       "Default: Canadian dollar (CAD). You can change it if needed.",
     currency_from_user:
       "Based on your account country (you can still change it).",
-    preferred_currency: "Preferred currency",
+    preferred_currency: "Account currency",
     preferred_currency_hint:
-      "Stripe checkout currency. CAD = Canadian dollar (CA$), USD = US dollar (US$) — they are different currencies.",
+      "Applied automatically from your profile country (e.g. Canada → CAD).",
     trip_currency_hint:
       "Currency for your price per kg. CAD (CA$) ≠ USD (US$). The sender pays in their preferred currency (auto-converted).",
     transport_mode: "Transport mode",

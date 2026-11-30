@@ -24,7 +24,6 @@ import {
   isKycRequiredForCountry,
 } from "@/lib/kyc-policy";
 import { isPhonePlaceholderEmail } from "@/lib/phone-ga";
-import { CURRENCY_OPTIONS } from "@/lib/currency";
 import { useI18n } from "@/components/locale-provider";
 import { safeNextPath } from "@/lib/app-url";
 import { androidTesterUrl, iosTesterUrl } from "@/lib/store-testing";
@@ -819,7 +818,13 @@ function ProfileForm() {
           </div>
 
           <div className="space-y-2">
-            <CountrySelect value={country} onChange={setCountry} />
+            <CountrySelect
+              value={country}
+              onChange={(next) => {
+                setCountry(next);
+                setPreferredCurrency(currencyForCountry(next));
+              }}
+            />
             <CountrySuggest
               value={country}
               onlyIfEmpty
@@ -843,16 +848,9 @@ function ProfileForm() {
             </div>
             <div className="space-y-2">
               <Label>{t("preferred_currency")}</Label>
-              <Select
-                value={preferredCurrency}
-                onChange={(e) => setPreferredCurrency(e.target.value)}
-              >
-                {CURRENCY_OPTIONS.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
+              <p className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm font-semibold">
+                {preferredCurrency}
+              </p>
               <p className="text-xs text-[var(--muted)]">
                 {t("preferred_currency_hint")}
               </p>

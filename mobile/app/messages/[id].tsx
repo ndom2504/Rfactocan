@@ -1160,10 +1160,48 @@ export default function DirectChatScreen() {
               <SwipeToReply onReply={() => setReplyTo(item)}>
               <View
                 style={{
+                  flexDirection: "row",
+                  alignItems: "flex-end",
                   alignSelf: mine ? "flex-end" : "flex-start",
                   maxWidth: "88%",
+                  gap: 8,
                 }}
               >
+                {!mine ? (
+                  peerAvatar ? (
+                    <Image
+                      source={{ uri: mediaUrl(peerAvatar) }}
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        backgroundColor: colors.accentSoft,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        backgroundColor: colors.accentSoft,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: colors.foreground,
+                          fontWeight: "700",
+                          fontSize: 12,
+                        }}
+                      >
+                        {(peer || "R").slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                  )
+                ) : null}
+                <View style={{ flexShrink: 1, maxWidth: "100%" }}>
                 {reactingToId === item.id ? (
                   <DmReactionPicker
                     alignEnd={mine}
@@ -1211,24 +1249,46 @@ export default function DirectChatScreen() {
                     }}
                   >
                 {quoted.quoteExcerpt || quoted.quoteName ? (
-                  <View style={{ marginBottom: 6 }}>
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "700",
-                        color: mutedOnBubble,
-                      }}
-                    >
-                      {quoted.quoteName || t("dm_reply")}
-                    </Text>
-                    {quoted.quoteExcerpt ? (
-                      <Text
-                        numberOfLines={2}
-                        style={{ fontSize: 12, color: mutedOnBubble }}
-                      >
-                        {quoted.quoteExcerpt}
-                      </Text>
+                  <View
+                    style={{
+                      marginBottom: 6,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                      backgroundColor: mine
+                        ? "rgba(0,0,0,0.12)"
+                        : "rgba(15,107,76,0.08)",
+                      borderRadius: 8,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {url ? (
+                      <Image
+                        source={{ uri: url }}
+                        style={{ width: 52, height: 52, backgroundColor: "#111" }}
+                      />
                     ) : null}
+                    <View style={{ flex: 1, paddingVertical: 6, paddingRight: 8 }}>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "700",
+                          color: mutedOnBubble,
+                        }}
+                      >
+                        {quoted.quoteName || t("dm_reply")}
+                      </Text>
+                      {quoted.quoteExcerpt &&
+                      quoted.quoteExcerpt !== quoted.quoteName &&
+                      quoted.quoteExcerpt.toLowerCase() !== "story" ? (
+                        <Text
+                          numberOfLines={2}
+                          style={{ fontSize: 12, color: mutedOnBubble }}
+                        >
+                          {quoted.quoteExcerpt}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                 ) : null}
                 {voice && url ? (
@@ -1244,7 +1304,9 @@ export default function DirectChatScreen() {
                         : undefined
                     }
                   />
-                ) : url ? (
+                ) : url &&
+                  quoted.quoteName !== "Statut" &&
+                  quoted.quoteName !== "Story" ? (
                   <View>
                     <AttachmentPreview
                       url={url}
@@ -1506,6 +1568,7 @@ export default function DirectChatScreen() {
                   mine={mine}
                   onToggle={(emoji) => void reactToMessage(item.id, emoji)}
                 />
+                </View>
               </View>
               </SwipeToReply>
               </View>

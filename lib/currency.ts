@@ -103,12 +103,13 @@ export function currencyForCountry(country?: string | null): MoneyCurrency {
   return byName[code] ?? "CAD";
 }
 
-/** Account currency: saved preference, else the member's country. */
+/** Account currency follows the member's country; saved preference is a fallback. */
 export function currencyForUser(
   preferredCurrency?: string | null,
   country?: string | null
 ): MoneyCurrency {
-  return normalizeCurrency(preferredCurrency) ?? currencyForCountry(country);
+  if (country?.trim()) return currencyForCountry(country);
+  return normalizeCurrency(preferredCurrency) ?? "CAD";
 }
 
 /** Prefer destination corridor currency, else origin, else CAD. */

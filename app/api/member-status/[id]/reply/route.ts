@@ -8,6 +8,7 @@ import {
   getOrCreateDirectThread,
 } from "@/lib/dm";
 import { encodeStoryReply } from "@/lib/member-status-engagement";
+import { isAllowedMediaUrl } from "@/lib/member-status";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: Params) {
     const parsed = postSchema.parse(await request.json());
     const row = await prisma.memberStatus.findFirst({
       where: { id, expiresAt: { gt: new Date() } },
-      select: { id: true, userId: true, caption: true },
+      select: { id: true, userId: true, caption: true, mediaUrl: true },
     });
     if (!row) {
       return NextResponse.json({ error: "Story introuvable" }, { status: 404 });
@@ -62,12 +63,15 @@ export async function POST(request: Request, { params }: Params) {
       meId: session.id,
       peerId: row.userId,
     });
-    const body = encodeStoryReply(id, row.caption || "Story", parsed.body);
+    const body = encodeStoryReply(id, row.caption || "", parsed.body);
+    const attachmentUrl =
+      row.mediaUrl && isAllowedMediaUrl(row.mediaUrl) ? row.mediaUrl : null;
     const message = await prisma.directMessage.create({
       data: {
         threadId: thread.id,
         senderId: session.id,
         body,
+        attachmentUrl,
       },
     });
     await prisma.directThread.update({

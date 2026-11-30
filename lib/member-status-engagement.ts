@@ -21,8 +21,8 @@ export function encodeStoryReply(
   excerpt: string,
   body: string
 ) {
-  const clip = excerpt.replace(/[|⟧\n]/g, " ").trim().slice(0, 60) || "Story";
-  return `⟦rf-reply|${statusId}|Story|${clip}⟧\n${body.trim()}`;
+  const clip = excerpt.replace(/[|⟧\n]/g, " ").trim().slice(0, 60);
+  return `⟦rf-reply|${statusId}|Statut|${clip}⟧\n${body.trim()}`;
 }
 
 export async function loadStoryEngagement(input: {

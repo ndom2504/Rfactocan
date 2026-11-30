@@ -32,8 +32,6 @@ import { colors as lightColors } from "@/lib/theme";
 import { testPushNotification } from "@/lib/push";
 import { IOS_TESTER_URL, PLAY_STORE_URL } from "@/lib/store-testing";
 
-const CURRENCIES = ["CAD", "USD", "EUR", "XOF", "XAF"] as const;
-
 export default function SettingsScreen() {
   const router = useRouter();
   const { user: sessionUser, logout, refresh } = useAuth();
@@ -94,16 +92,6 @@ export default function SettingsScreen() {
     setError("");
     try {
       await patchAccount({ language: next });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("retry"));
-    }
-  }
-
-  async function onCurrency(code: string) {
-    setPreferredCurrency(code);
-    setError("");
-    try {
-      await patchAccount({ preferredCurrency: code });
     } catch (e) {
       setError(e instanceof Error ? e.message : t("retry"));
     }
@@ -239,16 +227,10 @@ export default function SettingsScreen() {
         <Text style={{ fontWeight: "700", marginTop: 16, marginBottom: 8, color: colors.foreground }}>
           {t("preferred_currency")}
         </Text>
-        <ChipRow>
-          {CURRENCIES.map((code) => (
-            <Chip
-              key={code}
-              label={code}
-              selected={preferredCurrency === code}
-              onPress={() => void onCurrency(code)}
-            />
-          ))}
-        </ChipRow>
+        <Text style={{ fontWeight: "700", color: colors.foreground, marginBottom: 4 }}>
+          {preferredCurrency}
+        </Text>
+        <Muted>{t("preferred_currency_hint")}</Muted>
 
         <ErrorText>{error}</ErrorText>
         {message ? (

@@ -13,6 +13,7 @@ import {
   isKycRequiredForCountry,
   KYC_ENFORCEMENT_SUSPENDED,
 } from "@/lib/kyc-policy";
+import { currencyForCountry } from "@/lib/currency";
 import { countryFromE164 } from "@/lib/phone-auth";
 import {
   ensureMemberCode,
@@ -73,6 +74,7 @@ export async function GET(request: Request) {
         ...safe,
         memberCode,
         displayName: publicDisplayName(user.displayName, memberCode),
+        preferredCurrency: currencyForCountry(user.country),
         hasManualIdDoc: Boolean(manualIdDocUrl),
         kycRequired: isKycRequiredForCountry(
           user.country ?? (user.phone ? countryFromE164(user.phone) : null)
@@ -95,13 +97,16 @@ export async function PATCH(request: Request) {
     const body = schema.parse(await request.json());
     const { acceptPublicationCharter, ...rest } = body;
     const data: Record<string, unknown> = { ...rest };
+    const current = await prisma.user.findUnique({
+      where: { id: session.id },
+      select: { memberCode: true, country: true },
+    });
     if (typeof rest.displayName === "string") {
-      const current = await prisma.user.findUnique({
-        where: { id: session.id },
-        select: { memberCode: true },
-      });
       data.displayName = stripMemberCode(rest.displayName, current?.memberCode);
     }
+    const country =
+      typeof rest.country === "string" ? rest.country : current?.country;
+    data.preferredCurrency = currencyForCountry(country);
     if (acceptPublicationCharter === true) {
       data.publicationCharterAcceptedAt = new Date();
     }

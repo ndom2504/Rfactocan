@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { VoiceNoteBubble } from "@/components/voice-note-bubble";
 import { useVoiceNote, type VoicePickedFile } from "@/components/voice-note-button";
 import { useI18n } from "@/lib/i18n";
@@ -58,7 +58,25 @@ export function ChatComposer({
   const { t } = useI18n();
   const colors = useOptionalTheme()?.colors ?? lightColors;
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 12);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      (e) => setKeyboardHeight(e.endCoordinates.height)
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => setKeyboardHeight(0)
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const bottomPad =
+    Platform.OS === "android" && keyboardHeight > 0
+      ? Math.max(keyboardHeight - insets.bottom, 8)
+      : Math.max(insets.bottom, 12);
   const voice = useVoiceNote({ sending, onRecorded });
   const locked = sending || voice.recording || Boolean(voice.previewUri);
   const canSend = !locked && draft.trim().length > 0;

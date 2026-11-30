@@ -192,12 +192,24 @@ export default function StoryViewerScreen() {
   const loadEngagement = useCallback(
     async (statusId: string) => {
       try {
-        const data = await api<{
+        const load = (path: string) =>
+          api<{
+            viewCount?: number;
+            myEmoji?: string | null;
+            reactions?: ReactionSummary[];
+            viewers?: StoryViewerRow[] | null;
+          }>(`/api/member-status/${statusId}/${path}`);
+        let data: {
           viewCount?: number;
           myEmoji?: string | null;
           reactions?: ReactionSummary[];
           viewers?: StoryViewerRow[] | null;
-        }>(`/api/member-status/${statusId}/engagement`);
+        };
+        try {
+          data = await load("engagement");
+        } catch {
+          data = await load("view");
+        }
         setReactions(data.reactions ?? []);
         setMyEmoji(data.myEmoji ?? null);
         setViewers(data.viewers ?? null);
@@ -358,7 +370,8 @@ export default function StoryViewerScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: "#0a0a0a" }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
     >
       {currentIsVideo ? (
         <StoryVideo
@@ -546,6 +559,39 @@ export default function StoryViewerScreen() {
           >
             <Ionicons name="eye-outline" size={18} color="#fff" />
             <Text style={{ color: "#fff", fontWeight: "700" }}>{viewLabel}</Text>
+            {(viewers ?? []).slice(0, 3).map((row) =>
+              row.avatarUrl ? (
+                <Image
+                  key={row.userId}
+                  source={{ uri: mediaUrl(row.avatarUrl) }}
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    borderWidth: 1,
+                    borderColor: "#fff",
+                    marginLeft: -6,
+                  }}
+                />
+              ) : (
+                <View
+                  key={row.userId}
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor: "#8BC34A",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginLeft: -6,
+                  }}
+                >
+                  <Text style={{ color: "#11320a", fontSize: 10, fontWeight: "800" }}>
+                    {(row.displayName || "?").slice(0, 1).toUpperCase()}
+                  </Text>
+                </View>
+              )
+            )}
             {reactions.length ? (
               <Text style={{ color: "rgba(255,255,255,0.85)" }}>
                 {reactions.map((r) => `${r.emoji}${r.count > 1 ? r.count : ""}`).join(" ")}
@@ -583,7 +629,7 @@ export default function StoryViewerScreen() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
-                backgroundColor: "rgba(0,0,0,0.55)",
+                backgroundColor: "#fff",
                 borderRadius: 24,
                 paddingLeft: 14,
                 paddingRight: 6,
@@ -596,10 +642,10 @@ export default function StoryViewerScreen() {
                 onFocus={() => setInputFocused(true)}
                 onBlur={() => setInputFocused(false)}
                 placeholder={t("story_reply_placeholder").replace("{name}", authorName)}
-                placeholderTextColor="rgba(255,255,255,0.55)"
+                placeholderTextColor="#6b7280"
                 style={{
                   flex: 1,
-                  color: "#fff",
+                  color: "#111827",
                   fontSize: 15,
                   paddingVertical: 8,
                 }}

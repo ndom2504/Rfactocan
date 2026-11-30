@@ -43,7 +43,23 @@ const COUNTRY_CURRENCY: Record<string, MoneyCurrency> = {
 export function currencyForCountry(country?: string | null): MoneyCurrency {
   if (!country) return "CAD";
   const code = country.trim().toUpperCase();
-  return COUNTRY_CURRENCY[code] ?? "CAD";
+  if (COUNTRY_CURRENCY[code]) return COUNTRY_CURRENCY[code];
+  const byName: Record<string, MoneyCurrency> = {
+    CANADA: "CAD",
+    FRANCE: "EUR",
+    "ÉTATS-UNIS": "USD",
+    "ETATS-UNIS": "USD",
+    "UNITED STATES": "USD",
+    USA: "USD",
+    SÉNÉGAL: "XOF",
+    SENEGAL: "XOF",
+    "CÔTE D'IVOIRE": "XOF",
+    "COTE D'IVOIRE": "XOF",
+    CAMEROUN: "XAF",
+    CAMEROON: "XAF",
+    GABON: "XAF",
+  };
+  return byName[code] ?? "CAD";
 }
 
 const RATE_VS_CAD: Record<MoneyCurrency, number> = {
@@ -58,7 +74,8 @@ export function currencyForUser(
   preferredCurrency?: string | null,
   country?: string | null
 ): MoneyCurrency {
-  return normalizeCurrency(preferredCurrency) ?? currencyForCountry(country);
+  if (country?.trim()) return currencyForCountry(country);
+  return normalizeCurrency(preferredCurrency) ?? "CAD";
 }
 
 export function resolveCheckoutCurrency(
