@@ -330,48 +330,48 @@ function NewRequestForm() {
           />
         </div>
         {isRide ? null : (
-        <div className="space-y-2">
-          <Label htmlFor="photos">{t("parcel_photos")}</Label>
-          <Input
-            id="photos"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            disabled={uploading || photos.length >= 5}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file && photos.length < 5) void onUpload(file);
-              e.target.value = "";
-            }}
-          />
-          {uploading && (
-            <p className="text-xs text-[var(--muted)]">{t("uploading")}</p>
-          )}
-          {photos.length > 0 && (
-            <div className="grid grid-cols-3 gap-3 pt-2 sm:grid-cols-5">
-              {photos.map((url, index) => (
-                <div
-                  key={url}
-                  className="group relative aspect-square overflow-hidden rounded-lg border border-[var(--border)]"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={url}
-                    alt={`${index + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removePhoto(url)}
-                    className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-90 hover:bg-red-700"
+          <div className="space-y-2">
+            <Label htmlFor="photos">{t("parcel_photos")}</Label>
+            <Input
+              id="photos"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              disabled={uploading || photos.length >= 5}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file && photos.length < 5) void onUpload(file);
+                e.target.value = "";
+              }}
+            />
+            {uploading && (
+              <p className="text-xs text-[var(--muted)]">{t("uploading")}</p>
+            )}
+            {photos.length > 0 && (
+              <div className="grid grid-cols-3 gap-3 pt-2 sm:grid-cols-5">
+                {photos.map((url, index) => (
+                  <div
+                    key={url}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-[var(--border)]"
                   >
-                    {t("remove_photo")}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        ) : null}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`${index + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(url)}
+                      className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-90 hover:bg-red-700"
+                    >
+                      {t("remove_photo")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <QuoteCard
           quote={requestQuote}
           perspective="client"

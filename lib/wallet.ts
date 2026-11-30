@@ -121,7 +121,7 @@ export async function saveWalletPayoutDestination(
     where: { id: userId },
     select: { country: true },
   });
-  let channel = input.payoutChannel;
+  const channel = input.payoutChannel;
   if (channel === "mobile" && !allowsMobilePayout(existing?.country)) {
     throw new Error(
       "Le Mobile Money n’est disponible qu’en Afrique. Pour le Canada, l’Amérique et l’Europe, enregistrez un compte bancaire."
