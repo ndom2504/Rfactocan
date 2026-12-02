@@ -16,9 +16,32 @@ export type QuoteInput = {
   units: number;
   urgency?: QuoteUrgency;
   listedSeats?: number;
-  parcelCategory?: "small" | "medium" | "large";
+  parcelCategory?:
+    | "small"
+    | "medium"
+    | "large"
+    | "xl"
+    | "heavy"
+    | "bulk"
+    | "pallet"
+    | "freight";
   extras?: { pickup?: boolean; homeDelivery?: boolean; urgent?: boolean };
 };
+
+export function parcelCategoryFromKg(
+  kg: number
+): NonNullable<QuoteInput["parcelCategory"]> | undefined {
+  if (!Number.isFinite(kg) || kg <= 0) return undefined;
+  if (kg <= 2) return "small";
+  if (kg <= 5) return "medium";
+  if (kg <= 10) return "large";
+  if (kg <= 25) return "xl";
+  if (kg <= 50) return "heavy";
+  if (kg <= 100) return "bulk";
+  if (kg <= 250) return "pallet";
+  if (kg <= 1000) return "freight";
+  return undefined;
+}
 
 export type QuoteBreakdown = {
   currency: MoneyCurrency;

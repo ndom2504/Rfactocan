@@ -152,12 +152,22 @@ export function QuoteCard({
           {kind === "colis" && quote.category ? (
             <p className="text-xs text-[var(--muted)]">
               {quote.category === "small"
-                ? "Petit colis"
+                ? t("listing_cat_small")
                 : quote.category === "medium"
-                  ? "Colis moyen"
+                  ? t("listing_cat_medium")
                   : quote.category === "large"
-                    ? "Grand colis"
-                    : quote.category}
+                    ? t("listing_cat_large")
+                    : quote.category === "xl"
+                      ? t("listing_cat_xl")
+                      : quote.category === "heavy"
+                        ? t("listing_cat_heavy")
+                        : quote.category === "bulk"
+                          ? t("listing_cat_bulk")
+                          : quote.category === "pallet"
+                            ? t("listing_cat_pallet")
+                            : quote.category === "freight"
+                              ? t("listing_cat_freight")
+                              : quote.category}
               {quote.units ? ` · ${quote.units} kg` : ""}
               {quote.distanceKm
                 ? ` · ${Math.round(quote.distanceKm)} km`

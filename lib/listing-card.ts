@@ -1,3 +1,6 @@
+import { parcelCategoryForKg } from "@/lib/parcel-pricing";
+import { DEFAULT_PRICING, type ParcelCategoryId } from "@/lib/pricing-config";
+
 export const LISTING_CONFIRMED = [
   "ACCEPTED",
   "HANDED_OVER",
@@ -26,7 +29,7 @@ export type ListingCard = {
   seatsConfirmed: number;
   seatsPending: number;
   capacityKg: number | null;
-  parcelCategory: "small" | "medium" | "large" | null;
+  parcelCategory: ParcelCategoryId | null;
   priceLabel: string | null;
   vehicleLabel: string | null;
   guests: ListingGuest[];
@@ -50,13 +53,32 @@ export function formatDriveDuration(min: number | null | undefined) {
   return `${hours} h ${minutes} min`;
 }
 
-export function parcelCategoryFromKg(
-  kg: number
-): "small" | "medium" | "large" | null {
-  if (kg <= 2) return "small";
-  if (kg <= 5) return "medium";
-  if (kg <= 10) return "large";
-  return null;
+export function parcelCategoryFromKg(kg: number): ParcelCategoryId | null {
+  return parcelCategoryForKg(kg, DEFAULT_PRICING)?.id ?? null;
+}
+
+export function parcelCategoryLabelKey(
+  id: ParcelCategoryId | null | undefined
+):
+  | "listing_cat_small"
+  | "listing_cat_medium"
+  | "listing_cat_large"
+  | "listing_cat_xl"
+  | "listing_cat_heavy"
+  | "listing_cat_bulk"
+  | "listing_cat_pallet"
+  | "listing_cat_freight"
+  | null {
+  if (!id) return null;
+  return `listing_cat_${id}` as
+    | "listing_cat_small"
+    | "listing_cat_medium"
+    | "listing_cat_large"
+    | "listing_cat_xl"
+    | "listing_cat_heavy"
+    | "listing_cat_bulk"
+    | "listing_cat_pallet"
+    | "listing_cat_freight";
 }
 
 export function listingGuests(

@@ -41,7 +41,16 @@ export type ListingCard = {
   seatsConfirmed?: number;
   seatsPending?: number;
   capacityKg?: number | null;
-  parcelCategory?: "small" | "medium" | "large" | null;
+  parcelCategory?:
+    | "small"
+    | "medium"
+    | "large"
+    | "xl"
+    | "heavy"
+    | "bulk"
+    | "pallet"
+    | "freight"
+    | null;
   priceLabel?: string | null;
   vehicleLabel?: string | null;
   guests?: ListingGuest[];

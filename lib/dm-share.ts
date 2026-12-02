@@ -1,3 +1,5 @@
+import { firstHttpUrl } from "@/lib/linkify";
+
 const PLACEHOLDER_BODIES = new Set([
   "Pièce jointe",
   "Attachment",
@@ -103,10 +105,11 @@ export async function shareDirectMessageContent(opts: {
 
   if (nav?.share && (caption || (!file && abs))) {
     try {
+      const href = abs || (caption ? firstHttpUrl(caption) : null) || undefined;
       await nav.share({
         title: "Rfacto",
         text: caption,
-        url: abs ?? undefined,
+        url: href,
       });
       return "shared";
     } catch (error) {

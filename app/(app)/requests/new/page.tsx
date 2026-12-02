@@ -21,7 +21,11 @@ import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
 import { encodeNotesWithQuote, type QuoteUrgency } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { useServerQuote } from "@/components/use-server-quote";
-import { encodeLyftText } from "@/lib/lyft";
+import { encodeLyftText, withListingPitch } from "@/lib/lyft";
+import {
+  parcelCategoryFromKg,
+  parcelCategoryLabelKey,
+} from "@/lib/listing-card";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import {
   encodeNotesWithRoute,
@@ -40,7 +44,7 @@ export default function NewRequestPage() {
 function NewRequestForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { t, urgency } = useI18n();
+  const { t, urgency, locale } = useI18n();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -55,19 +59,22 @@ function NewRequestForm() {
   const [quoteCurrency, setQuoteCurrency] = useState<MoneyCurrency>("CAD");
   const [parcelUrgency, setParcelUrgency] = useState<QuoteUrgency>("NORMAL");
   const [route, setRoute] = useState<RoutePath | null>(null);
+  const [description, setDescription] = useState("");
+  const lyftMeta = {
+    kind: (isRide ? "course" : "colis") as const,
+    role: isRide
+      ? ("passenger" as const)
+      : orderIntent === "recevoir"
+        ? ("receive" as const)
+        : ("send" as const),
+  };
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
     (opt) => opt.code
   );
   const measured = route ? withRouteMetrics(route) : null;
   const unitCount = Number(units.replace(",", ".")) || 1;
-  const parcelCategory: "small" | "medium" | "large" | undefined = !isRide
-    ? unitCount <= 2
-      ? "small"
-      : unitCount <= 5
-        ? "medium"
-        : unitCount <= 10
-          ? "large"
-          : undefined
+  const parcelCategory = !isRide
+    ? parcelCategoryFromKg(unitCount) ?? undefined
     : undefined;
   const requestQuote = useServerQuote(
     measured
@@ -119,6 +126,21 @@ function NewRequestForm() {
     }
   }, [params]);
 
+  useEffect(() => {
+    const fromCity = route?.from.city?.trim() ?? "";
+    const toCity = route?.to.city?.trim() ?? "";
+    setDescription((current) =>
+      withListingPitch(
+        current,
+        fromCity,
+        toCity,
+        lyftMeta,
+        locale === "en" ? "en" : "fr"
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route?.from.city, route?.to.city, isRide, orderIntent, locale]);
+
   async function onUpload(file: File) {
     setUploading(true);
     setError("");
@@ -153,17 +175,19 @@ function NewRequestForm() {
       setError(t("quote_need_route"));
       return;
     }
-    const description =
+    const encodedDescription =
       encodeNotesWithQuote(
         encodeNotesWithRoute(
-          encodeLyftText(String(fd.get("description") || ""), {
-            kind: isRide ? "course" : "colis",
-            role: isRide
-              ? "passenger"
-              : orderIntent === "recevoir"
-                ? "receive"
-                : "send",
-          }),
+          encodeLyftText(
+            withListingPitch(
+              description,
+              route.from.city,
+              route.to.city,
+              lyftMeta,
+              locale === "en" ? "en" : "fr"
+            ),
+            lyftMeta
+          ),
           withRouteMetrics(route)
         ),
         requestQuote
@@ -180,7 +204,7 @@ function NewRequestForm() {
       toCountry: route.to.country,
       toCity: route.to.city,
       weightKg: Number(units.replace(",", ".")),
-      description,
+      description: encodedDescription,
       urgency: parcelUrgency,
       declaredValue: fd.get("declaredValue")
         ? Number(fd.get("declaredValue"))
@@ -269,18 +293,16 @@ function NewRequestForm() {
               type="number"
               step={isRide ? "1" : "0.5"}
               min={isRide ? "1" : "0.5"}
-              max={isRide ? 8 : 10}
+              max={isRide ? 8 : 1000}
               value={units}
               onChange={(e) => setUnits(e.target.value)}
               required
             />
-            {!isRide && parcelCategory ? (
+            {!isRide ? (
               <p className="text-xs text-[var(--muted)]">
-                {parcelCategory === "small"
-                  ? "Petit colis (≤ 2 kg)"
-                  : parcelCategory === "medium"
-                    ? "Colis moyen (≤ 5 kg)"
-                    : "Grand colis (≤ 10 kg)"}
+                {parcelCategory
+                  ? t(parcelCategoryLabelKey(parcelCategory)!)
+                  : "Poids max 1000 kg pour l’estimation automatique."}
               </p>
             ) : null}
           </div>
@@ -322,12 +344,15 @@ function NewRequestForm() {
             name="description"
             required
             minLength={5}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             placeholder={
               isRide
                 ? "Heure souhaitée, bagages, précisions pour le conducteur…"
                 : "Documents, vêtements, dimensions approximatives…"
             }
           />
+          <p className="text-xs text-[var(--muted)]">{t("listing_pitch_hint")}</p>
         </div>
         {isRide ? null : (
           <div className="space-y-2">

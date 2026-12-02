@@ -104,12 +104,18 @@ export async function fetchCall(callId: string): Promise<ActiveCall | null> {
   }
 }
 
-export async function fetchInboundRinging(): Promise<ActiveCall | null> {
+export async function fetchInboundRinging(
+  exceptCallId?: string | null
+): Promise<ActiveCall | null> {
   try {
     const data = await api<{ calls?: ActiveCall[] }>(
-      "/api/calls?status=RINGING&direction=inbound&limit=3"
+      "/api/calls?status=RINGING&direction=inbound&limit=5"
     );
-    return (data.calls ?? []).find((c) => c.status === "RINGING") ?? null;
+    return (
+      (data.calls ?? []).find(
+        (c) => c.status === "RINGING" && c.id !== exceptCallId
+      ) ?? null
+    );
   } catch {
     return null;
   }

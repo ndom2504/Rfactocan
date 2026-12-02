@@ -32,7 +32,7 @@ import {
   type CommercialDetails,
   type VehicleDetails,
 } from "@/lib/vehicle-notes";
-import { encodeLyftText, type LyftKind } from "@/lib/lyft";
+import { encodeLyftText, withListingPitch, type LyftKind } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import {
   encodeNotesWithRoute,
@@ -227,6 +227,14 @@ export function TripForm({
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const maxKg = maxWeightForMode(transportMode);
   const measured = route ? withRouteMetrics(route) : null;
+  const liveFromCity = (
+    useExactRoute ? route?.from.city ?? fromCity : fromCity
+  ).trim();
+  const liveToCity = (useExactRoute ? route?.to.city ?? toCity : toCity).trim();
+  const lyftMeta = {
+    kind: (isRide ? "course" : "colis") as LyftKind,
+    role: isRide ? ("driver" as const) : ("carry" as const),
+  };
   const quote = useServerQuote(
     measured
       ? {
@@ -247,6 +255,14 @@ export function TripForm({
     if (mode !== "create") return;
     void loadUserIntent().then((prefs) => setCarrierType(prefs.carrierType));
   }, [mode]);
+
+  useEffect(() => {
+    setNotes((current) =>
+      withListingPitch(current, liveFromCity, liveToCity, lyftMeta, locale)
+    );
+    // Cities/role only — do not depend on notes or the effect overwrites typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveFromCity, liveToCity, isRide, locale]);
 
   useEffect(() => {
     if (!priceTouched && quote?.listedUnitPrice) {
@@ -393,7 +409,10 @@ export function TripForm({
         }
       : null;
 
-    let encoded = encodeNotesWithVehicle(notes, vehicle);
+    let encoded = encodeNotesWithVehicle(
+      withListingPitch(notes, fromCityValue, toCityValue, lyftMeta, locale),
+      vehicle
+    );
     encoded = encodeNotesWithCommercial(encoded, commercial);
     encoded = encodeLyftText(encoded, {
       kind: isRide ? "course" : "colis",
@@ -659,6 +678,7 @@ export function TripForm({
         onChangeText={setNotes}
         multiline
       />
+      <Muted>{t("listing_pitch_hint")}</Muted>
 
       <ErrorText>{error}</ErrorText>
       <Button

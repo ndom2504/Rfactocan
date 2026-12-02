@@ -1,8 +1,22 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { requestRecordingPermissionsAsync, useAudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Modal, Pressable, Text, View } from "react-native";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { mediaUrl } from "@/lib/api";
+import {
+  CALL_BUSY_PRESETS,
+  sendCallBusyMessage,
+} from "@/lib/call-quick-replies";
 import {
   type ActiveCall,
   fetchCall,
@@ -21,6 +35,8 @@ type Props = {
   call: ActiveCall;
   onUpdate: (call: ActiveCall) => void;
   onClose: () => void;
+  waitingCall?: ActiveCall | null;
+  onDeclineWaiting?: (message?: string) => void;
 };
 
 function CallMediaLazy(props: {
@@ -91,7 +107,13 @@ function RoundControl({
   );
 }
 
-export function CallOverlay({ call, onUpdate, onClose }: Props) {
+export function CallOverlay({
+  call,
+  onUpdate,
+  onClose,
+  waitingCall,
+  onDeclineWaiting,
+}: Props) {
   const { t } = useI18n();
   const inbound = call.direction === "inbound";
   const ringing = call.status === "RINGING";
@@ -111,6 +133,10 @@ export function CallOverlay({ call, onUpdate, onClose }: Props) {
   const [join, setJoin] = useState<{ livekitUrl: string; token: string } | null>(
     null
   );
+  const [showBusy, setShowBusy] = useState(false);
+  const [customBusy, setCustomBusy] = useState("");
+  const waitingName =
+    waitingCall?.peer?.displayName?.trim() || t("call_waiting");
 
   useEffect(() => {
     stopAllVoicePlayback();
@@ -174,6 +200,27 @@ export function CallOverlay({ call, onUpdate, onClose }: Props) {
       cancelled = true;
     };
   }, [accepted, call.id, native]);
+
+  const declineWithMessage = useCallback(
+    async (text: string) => {
+      setBusy(true);
+      try {
+        if (call.threadId) {
+          try {
+            await sendCallBusyMessage(call.threadId, text);
+          } catch {
+            /* still decline the call */
+          }
+        }
+        await postCallAction(call.id, "reject");
+      } finally {
+        setBusy(false);
+        setShowBusy(false);
+        onClose();
+      }
+    },
+    [call.id, call.threadId, onClose]
+  );
 
   const hangUp = useCallback(async () => {
     setBusy(true);
@@ -270,6 +317,53 @@ export function CallOverlay({ call, onUpdate, onClose }: Props) {
             <Text style={{ color: "rgba(255,255,255,0.8)", marginBottom: 12 }}>
               {statusLabel}
             </Text>
+            {waitingCall ? (
+              <View
+                style={{
+                  width: "100%",
+                  backgroundColor: "rgba(255,255,255,0.12)",
+                  borderRadius: 14,
+                  padding: 12,
+                  marginBottom: 12,
+                  gap: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    color: "#fff",
+                    fontWeight: "700",
+                    textAlign: "center",
+                  }}
+                >
+                  {t("call_waiting")}
+                </Text>
+                <Text
+                  style={{
+                    color: "rgba(255,255,255,0.85)",
+                    textAlign: "center",
+                  }}
+                >
+                  {waitingName}
+                </Text>
+                <Pressable
+                  disabled={busy}
+                  onPress={() =>
+                    onDeclineWaiting?.(t("call_busy_on_call"))
+                  }
+                  style={{
+                    alignSelf: "center",
+                    backgroundColor: "rgba(220,38,38,0.9)",
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "700" }}>
+                    {t("call_busy_on_call")}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
             {error ? (
               <Text style={{ color: "#fca5a5", marginBottom: 12, textAlign: "center" }}>
                 {error}
@@ -286,60 +380,155 @@ export function CallOverlay({ call, onUpdate, onClose }: Props) {
               onError={setError}
             />
           ) : ringing && inbound ? (
-            <View
-              style={{
-                width: "100%",
-                flexDirection: "row",
-                justifyContent: "space-evenly",
-                alignItems: "flex-end",
-                paddingBottom: 24,
-                paddingHorizontal: 12,
-              }}
-            >
-              <RoundControl
-                icon="close"
-                label={t("call_decline")}
-                size={72}
-                iconSize={32}
-                bg="#DC2626"
-                disabled={busy}
-                onPress={() => {
-                  if (busy) return;
-                  setBusy(true);
-                  void postCallAction(call.id, "reject").then(() => {
-                    setBusy(false);
-                    onClose();
-                  });
-                }}
-              />
-              <RoundControl
-                icon="call"
-                label={t("call_accept")}
-                size={72}
-                iconSize={32}
-                bg={colors.accent}
-                disabled={busy}
-                onPress={() => {
-                  if (busy) return;
-                  void (async () => {
-                    const perm = await requestRecordingPermissionsAsync();
-                    if (!perm.granted) {
-                      setError("Autorisez le micro pour décrocher.");
-                      return;
-                    }
-                    setBusy(true);
-                    const next = await postCallAction(call.id, "accept");
-                    setBusy(false);
-                    if (next) {
-                      onUpdate({
-                        ...next,
-                        direction: "inbound",
-                        peer: next.peer || call.peer,
+            <View style={{ width: "100%", paddingBottom: 16, gap: 16 }}>
+              {showBusy ? (
+                <KeyboardAvoidingView
+                  behavior={Platform.OS === "ios" ? "padding" : undefined}
+                >
+                  <View
+                    style={{
+                      backgroundColor: "rgba(0,0,0,0.35)",
+                      borderRadius: 16,
+                      padding: 14,
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "#fff",
+                        fontWeight: "700",
+                        fontSize: 16,
+                        marginBottom: 4,
+                      }}
+                    >
+                      {t("call_busy_title")}
+                    </Text>
+                    <ScrollView style={{ maxHeight: 220 }}>
+                      {CALL_BUSY_PRESETS.map((preset) => (
+                        <Pressable
+                          key={preset.id}
+                          disabled={busy}
+                          onPress={() => void declineWithMessage(t(preset.key))}
+                          style={{
+                            paddingVertical: 12,
+                            borderBottomWidth: 1,
+                            borderBottomColor: "rgba(255,255,255,0.12)",
+                          }}
+                        >
+                          <Text style={{ color: "#fff", fontSize: 15 }}>
+                            {t(preset.key)}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                    <TextInput
+                      value={customBusy}
+                      onChangeText={setCustomBusy}
+                      placeholder={t("call_busy_custom")}
+                      placeholderTextColor="rgba(255,255,255,0.5)"
+                      style={{
+                        color: "#fff",
+                        borderWidth: 1,
+                        borderColor: "rgba(255,255,255,0.25)",
+                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        marginTop: 8,
+                      }}
+                    />
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        marginTop: 8,
+                      }}
+                    >
+                      <Pressable
+                        onPress={() => setShowBusy(false)}
+                        style={{ paddingVertical: 10, paddingHorizontal: 8 }}
+                      >
+                        <Text style={{ color: "rgba(255,255,255,0.8)" }}>
+                          {t("cancel")}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        disabled={busy || !customBusy.trim()}
+                        onPress={() => void declineWithMessage(customBusy)}
+                        style={{ paddingVertical: 10, paddingHorizontal: 8 }}
+                      >
+                        <Text style={{ color: colors.gold, fontWeight: "700" }}>
+                          {t("call_busy_send")}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </KeyboardAvoidingView>
+              ) : (
+                <View
+                  style={{
+                    width: "100%",
+                    flexDirection: "row",
+                    justifyContent: "space-evenly",
+                    alignItems: "flex-end",
+                    paddingHorizontal: 8,
+                  }}
+                >
+                  <RoundControl
+                    icon="close"
+                    label={t("call_decline")}
+                    size={64}
+                    iconSize={28}
+                    bg="#DC2626"
+                    disabled={busy}
+                    onPress={() => {
+                      if (busy) return;
+                      setBusy(true);
+                      void postCallAction(call.id, "reject").then(() => {
+                        setBusy(false);
+                        onClose();
                       });
-                    } else setError("Impossible d’appeler.");
-                  })();
-                }}
-              />
+                    }}
+                  />
+                  <RoundControl
+                    icon="chatbubble-ellipses"
+                    label={t("call_message")}
+                    size={56}
+                    iconSize={22}
+                    bg="rgba(255,255,255,0.22)"
+                    disabled={busy}
+                    onPress={() => setShowBusy(true)}
+                  />
+                  <RoundControl
+                    icon="call"
+                    label={t("call_accept")}
+                    size={64}
+                    iconSize={28}
+                    bg={colors.accent}
+                    disabled={busy}
+                    onPress={() => {
+                      if (busy) return;
+                      void (async () => {
+                        const perm = await requestRecordingPermissionsAsync();
+                        if (!perm.granted) {
+                          setError("Autorisez le micro pour décrocher.");
+                          return;
+                        }
+                        setBusy(true);
+                        const next = await postCallAction(call.id, "accept");
+                        setBusy(false);
+                        if (next) {
+                          onUpdate({
+                            ...next,
+                            direction: "inbound",
+                            peer: next.peer || call.peer,
+                          });
+                        } else setError("Impossible d’appeler.");
+                      })();
+                    }}
+                  />
+                </View>
+              )}
             </View>
           ) : (
             <View style={{ width: "100%", alignItems: "center", gap: 28 }}>

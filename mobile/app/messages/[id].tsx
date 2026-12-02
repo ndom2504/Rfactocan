@@ -23,6 +23,7 @@ import {
 import { useCallActions } from "@/components/call-provider";
 import { AttachmentPreview } from "@/components/attachment-preview";
 import { ChatComposer } from "@/components/chat-composer";
+import { LinkedText } from "@/components/linked-text";
 import { SwipeToReply } from "@/components/swipe-to-reply";
 import { Chip, ChipRow } from "@/components/chip";
 import {
@@ -74,6 +75,7 @@ import {
   looksLikeFareOffer,
   parseFareOffer,
 } from "@/lib/fare-offer";
+import { firstHttpUrl, looksLikeSharedUrl } from "@/lib/linkify";
 import { publicListingNotes } from "@/lib/encoded-notes";
 import { useOptionalTheme } from "@/lib/theme-context";
 import { colors as lightColors } from "@/lib/theme";
@@ -128,6 +130,7 @@ function fileNameFromUri(uri: string, fallback: string) {
 
 function isAttachmentOnlyBody(body?: string | null) {
   const text = (body || "").trim();
+  if (looksLikeSharedUrl(text) || firstHttpUrl(text)) return false;
   return (
     !text ||
     text === "Pièce jointe" ||
@@ -402,17 +405,22 @@ export default function DirectChatScreen() {
     const caption = isAttachmentOnlyBody(message.body)
       ? ""
       : (message.body || "").trim();
+    const link = firstHttpUrl(caption) || (url.startsWith("http") ? url : "");
     try {
       if (url && caption) {
         await Share.share({
           title: t("dm_share"),
           message: `${caption}\n${url}`,
-          url,
+          url: link || url,
         });
       } else if (url) {
         await Share.share({ title: t("dm_share"), message: url, url });
       } else if (caption) {
-        await Share.share({ title: t("dm_share"), message: caption });
+        await Share.share({
+          title: t("dm_share"),
+          message: caption,
+          ...(link ? { url: link } : {}),
+        });
       }
     } catch {
       setError(t("dm_share_failed"));
@@ -857,6 +865,8 @@ export default function DirectChatScreen() {
           headerTitleAlign: "left",
           headerBackTitle: "",
           headerBackTitleVisible: false,
+          fullScreenGestureEnabled: false,
+          gestureResponseDistance: 24,
           headerTitle: () => (
             <Pressable
               onPress={() => {
@@ -1364,15 +1374,18 @@ export default function DirectChatScreen() {
                     ) : null}
                   </View>
                 ) : showBody && quoted.body ? (
-                  <Text style={{ color: labelColor, marginTop: url && !voice ? 4 : 0 }}>
-                    {publicListingNotes(quoted.body) || quoted.body}
+                  <View style={{ marginTop: url && !voice ? 4 : 0 }}>
+                    <LinkedText
+                      text={publicListingNotes(quoted.body) || quoted.body}
+                      color={labelColor}
+                    />
                     {item.editedAt ? (
                       <Text style={{ color: mutedOnBubble, fontSize: 11 }}>
                         {" "}
                         ({t("dm_edited")})
                       </Text>
                     ) : null}
-                  </Text>
+                  </View>
                 ) : null}
                 {paymentId && paymentOpen ? (
                   <Pressable

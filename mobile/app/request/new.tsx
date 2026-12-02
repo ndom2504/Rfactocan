@@ -13,7 +13,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Chip, ChipRow } from "@/components/chip";
 import { api, mediaUrl, uploadFile } from "@/lib/api";
 import { IOS_IMAGE_PICKER, prepareImageUpload } from "@/lib/prepare-image";
-import { encodeLyftText } from "@/lib/lyft";
+import { encodeLyftText, withListingPitch } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import {
   encodeNotesWithRoute,
@@ -21,7 +21,7 @@ import {
   type RoutePath,
 } from "@/lib/route-geo";
 import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
-import { encodeNotesWithQuote } from "@/lib/quote";
+import { encodeNotesWithQuote, parcelCategoryFromKg } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { useServerQuote } from "@/lib/use-server-quote";
 import { roadTypesForLyft } from "@/lib/transport";
@@ -73,14 +73,8 @@ export default function NewRequestScreen() {
   const typeOptions = roadTypesForLyft(isRide ? "course" : "colis");
   const measured = route ? withRouteMetrics(route) : null;
   const unitCount = Number(weightKg.replace(",", ".")) || 1;
-  const parcelCategory: "small" | "medium" | "large" | undefined = !isRide
-    ? unitCount <= 2
-      ? "small"
-      : unitCount <= 5
-        ? "medium"
-        : unitCount <= 10
-          ? "large"
-          : undefined
+  const parcelCategory = !isRide
+    ? parcelCategoryFromKg(unitCount) ?? undefined
     : undefined;
   const requestQuote = useServerQuote(
     measured
@@ -106,6 +100,23 @@ export default function NewRequestScreen() {
       : null
   );
   const [description, setDescription] = useState("");
+  const lyftMeta = {
+    kind: (isRide ? "course" : "colis") as const,
+    role: (orderSide === "ride"
+      ? "passenger"
+      : orderSide === "receive"
+        ? "receive"
+        : "send") as const,
+  };
+
+  useEffect(() => {
+    const fromCity = route?.from.city?.trim() ?? "";
+    const toCity = route?.to.city?.trim() ?? "";
+    setDescription((current) =>
+      withListingPitch(current, fromCity, toCity, lyftMeta, locale)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route?.from.city, route?.to.city, isRide, orderSide, locale]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -169,16 +180,14 @@ export default function NewRequestScreen() {
             encodeNotesWithQuote(
               encodeNotesWithRoute(
                 encodeLyftText(
-                  description.trim() || (isRide ? "Course passager" : "Colis"),
-                  {
-                    kind: isRide ? "course" : "colis",
-                    role:
-                      orderSide === "ride"
-                        ? "passenger"
-                        : orderSide === "receive"
-                          ? "receive"
-                          : "send",
-                  }
+                  withListingPitch(
+                    description,
+                    route.from.city,
+                    route.to.city,
+                    lyftMeta,
+                    locale
+                  ),
+                  lyftMeta
                 ),
                 withRouteMetrics(route)
               ),
@@ -244,12 +253,22 @@ export default function NewRequestScreen() {
                 <>
                   <Muted>
                     {parcelCategory === "small"
-                      ? "Petit colis (≤ 2 kg)"
+                      ? t("listing_cat_small")
                       : parcelCategory === "medium"
-                        ? "Colis moyen (≤ 5 kg)"
+                        ? t("listing_cat_medium")
                         : parcelCategory === "large"
-                          ? "Grand colis (≤ 10 kg)"
-                          : "Poids max 10 kg pour l’estimation automatique."}
+                          ? t("listing_cat_large")
+                          : parcelCategory === "xl"
+                            ? t("listing_cat_xl")
+                            : parcelCategory === "heavy"
+                              ? t("listing_cat_heavy")
+                              : parcelCategory === "bulk"
+                                ? t("listing_cat_bulk")
+                                : parcelCategory === "pallet"
+                                  ? t("listing_cat_pallet")
+                                  : parcelCategory === "freight"
+                                    ? t("listing_cat_freight")
+                                    : "Poids max 1000 kg pour l’estimation automatique."}
                   </Muted>
                   <ChipRow>
                     {(
@@ -292,6 +311,7 @@ export default function NewRequestScreen() {
                     : "Documents, vêtements, dimensions approximatives…"
                 }
               />
+              <Muted>{t("listing_pitch_hint")}</Muted>
               {!isRide ? (
                 <View style={{ marginBottom: 12, gap: 8 }}>
                   <Text

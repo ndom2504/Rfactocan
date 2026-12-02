@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEFAULT_PRICING, type PricingConfig } from "@/lib/pricing-config";
+import {
+  DEFAULT_PRICING,
+  type ParcelCategoryId,
+  type PricingConfig,
+} from "@/lib/pricing-config";
 
 export function AdminPricingForm() {
   const [config, setConfig] = useState<PricingConfig>(DEFAULT_PRICING);
@@ -48,8 +52,13 @@ export function AdminPricingForm() {
     setConfig({ ...config, course: { ...config.course, bands: next } });
   }
   function setCat(
-    id: "small" | "medium" | "large",
-    patch: { baseCad?: number; perKmCad?: number; maxKg?: number }
+    id: ParcelCategoryId,
+    patch: {
+      baseCad?: number;
+      perKmCad?: number;
+      perKgCad?: number;
+      maxKg?: number;
+    }
   ) {
     setConfig({
       ...config,
@@ -149,41 +158,144 @@ export function AdminPricingForm() {
           </p>
         </div>
         <div className="space-y-2">
-          <p className="text-sm font-semibold">Rfacto Colis (base + $ / km)</p>
+          <p className="text-sm font-semibold">
+            Rfacto Colis — CAD = H + A·kg^α + R·km·(1 + kg/M), max 1000 kg
+          </p>
+          <p className="text-xs text-[var(--muted)]">
+            H prise en charge, A·kg^α chargement (exposant &lt; 1), R·km·(1+kg/M)
+            ligne (masse × distance). Plus loin ou plus lourd = toujours plus cher.
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div>
+              <Label>H prise en charge $</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={config.parcel.formula.handlingCad}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    parcel: {
+                      ...config.parcel,
+                      formula: {
+                        ...config.parcel.formula,
+                        handlingCad: Number(e.target.value),
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label>A coeff. poids</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={config.parcel.formula.weightCoeff}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    parcel: {
+                      ...config.parcel,
+                      formula: {
+                        ...config.parcel.formula,
+                        weightCoeff: Number(e.target.value),
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label>α exposant poids</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={config.parcel.formula.weightExp}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    parcel: {
+                      ...config.parcel,
+                      formula: {
+                        ...config.parcel.formula,
+                        weightExp: Number(e.target.value),
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label>R $ / km</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={config.parcel.formula.perKmCad}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    parcel: {
+                      ...config.parcel,
+                      formula: {
+                        ...config.parcel.formula,
+                        perKmCad: Number(e.target.value),
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label>M kg (masse-km)</Label>
+              <Input
+                type="number"
+                step="1"
+                value={config.parcel.formula.massKmKg}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    parcel: {
+                      ...config.parcel,
+                      formula: {
+                        ...config.parcel.formula,
+                        massKmKg: Number(e.target.value),
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label>Poids max kg</Label>
+              <Input
+                type="number"
+                value={config.parcel.formula.maxKg}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    parcel: {
+                      ...config.parcel,
+                      formula: {
+                        ...config.parcel.formula,
+                        maxKg: Number(e.target.value),
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+          </div>
           {config.parcel.categories.map((c) => (
-            <div key={c.id} className="grid grid-cols-3 gap-2">
-              <div>
-                <Label>{c.label} max kg</Label>
-                <Input
-                  type="number"
-                  value={c.maxKg}
-                  onChange={(e) =>
-                    setCat(c.id, { maxKg: Number(e.target.value) })
-                  }
-                />
-              </div>
-              <div>
-                <Label>Base $</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={c.baseCad}
-                  onChange={(e) =>
-                    setCat(c.id, { baseCad: Number(e.target.value) })
-                  }
-                />
-              </div>
-              <div>
-                <Label>$ / km</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={c.perKmCad}
-                  onChange={(e) =>
-                    setCat(c.id, { perKmCad: Number(e.target.value) })
-                  }
-                />
-              </div>
+            <div key={c.id} className="grid grid-cols-2 gap-2">
+              <Label className="self-center">{c.label}</Label>
+              <Input
+                type="number"
+                value={c.maxKg}
+                onChange={(e) =>
+                  setCat(c.id, { maxKg: Number(e.target.value) })
+                }
+              />
             </div>
           ))}
           <Label>Commission Rfacto colis (0–1)</Label>

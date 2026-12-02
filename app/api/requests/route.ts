@@ -32,7 +32,7 @@ const baseSchema = z.object({
   toCity: z.string().min(2).optional(),
   country: z.string().min(2).optional(),
   city: z.string().min(2).optional(),
-  weightKg: z.coerce.number().min(0).max(100).optional(),
+  weightKg: z.coerce.number().min(0).max(1000).optional(),
   description: z.string().min(5).max(2000),
   photos: z.array(z.string()).max(5).optional(),
   urgency: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),

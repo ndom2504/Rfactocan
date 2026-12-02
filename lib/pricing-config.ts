@@ -6,12 +6,32 @@ export type CourseBand = {
   perKm: number;
 };
 
+export type ParcelCategoryId =
+  | "small"
+  | "medium"
+  | "large"
+  | "xl"
+  | "heavy"
+  | "bulk"
+  | "pallet"
+  | "freight";
+
+export type ParcelFormula = {
+  handlingCad: number;
+  weightCoeff: number;
+  weightExp: number;
+  perKmCad: number;
+  massKmKg: number;
+  maxKg: number;
+};
+
 export type ParcelCategory = {
-  id: "small" | "medium" | "large";
+  id: ParcelCategoryId;
   label: string;
   maxKg: number;
   baseCad: number;
   perKmCad: number;
+  perKgCad: number;
 };
 
 export type PricingConfig = {
@@ -31,6 +51,13 @@ export type PricingConfig = {
     maxDriverEarnsCadPerSeat: number | null;
   };
   parcel: {
+    /** Bump when the default colis grid changes; merge upgrades older stored JSON. */
+    gridVersion: number;
+    /**
+     * CAD = handling + weightCoeff * kg^weightExp + perKm * km * (1 + kg / massKmKg)
+     * Distance and mass always increase the total (no inversion).
+     */
+    formula: ParcelFormula;
     categories: ParcelCategory[];
     partnerShare: number;
     rfactoShare: number;
@@ -59,27 +86,79 @@ export const DEFAULT_PRICING: PricingConfig = {
     maxDriverEarnsCadPerSeat: null,
   },
   parcel: {
+    gridVersion: 3,
+    formula: {
+      handlingCad: 3.5,
+      weightCoeff: 1.8,
+      weightExp: 0.65,
+      perKmCad: 0.1,
+      massKmKg: 120,
+      maxKg: 1000,
+    },
     categories: [
       {
         id: "small",
         label: "Petit colis",
         maxKg: 2,
-        baseCad: 1,
-        perKmCad: 0.02,
+        baseCad: 5,
+        perKmCad: 0.12,
+        perKgCad: 0.5,
       },
       {
         id: "medium",
         label: "Colis moyen",
         maxKg: 5,
-        baseCad: 2,
-        perKmCad: 0.03,
+        baseCad: 7,
+        perKmCad: 0.14,
+        perKgCad: 0.55,
       },
       {
         id: "large",
         label: "Grand colis",
         maxKg: 10,
-        baseCad: 3,
-        perKmCad: 0.04,
+        baseCad: 9,
+        perKmCad: 0.16,
+        perKgCad: 0.6,
+      },
+      {
+        id: "xl",
+        label: "Colis volumineux",
+        maxKg: 25,
+        baseCad: 16,
+        perKmCad: 0.2,
+        perKgCad: 0.7,
+      },
+      {
+        id: "heavy",
+        label: "Colis lourd",
+        maxKg: 50,
+        baseCad: 28,
+        perKmCad: 0.26,
+        perKgCad: 0.8,
+      },
+      {
+        id: "bulk",
+        label: "Gros colis",
+        maxKg: 100,
+        baseCad: 45,
+        perKmCad: 0.32,
+        perKgCad: 0.9,
+      },
+      {
+        id: "pallet",
+        label: "Palette",
+        maxKg: 250,
+        baseCad: 70,
+        perKmCad: 0.38,
+        perKgCad: 0.7,
+      },
+      {
+        id: "freight",
+        label: "Fret léger",
+        maxKg: 1000,
+        baseCad: 110,
+        perKmCad: 0.45,
+        perKgCad: 0.55,
       },
     ],
     partnerShare: 0.88,
@@ -122,17 +201,61 @@ export function mergePricingConfig(raw: unknown): PricingConfig {
     })
     .filter((row): row is CourseBand => Boolean(row));
 
+  const formulaIn = (parcel.formula ?? {}) as Record<string, unknown>;
+  const formula: ParcelFormula = {
+    handlingCad: Math.max(
+      0,
+      num(formulaIn.handlingCad, DEFAULT_PRICING.parcel.formula.handlingCad)
+    ),
+    weightCoeff: Math.max(
+      0,
+      num(formulaIn.weightCoeff, DEFAULT_PRICING.parcel.formula.weightCoeff)
+    ),
+    weightExp: Math.min(
+      1.2,
+      Math.max(
+        0.3,
+        num(formulaIn.weightExp, DEFAULT_PRICING.parcel.formula.weightExp)
+      )
+    ),
+    perKmCad: Math.max(
+      0,
+      num(formulaIn.perKmCad, DEFAULT_PRICING.parcel.formula.perKmCad)
+    ),
+    massKmKg: Math.max(
+      1,
+      num(formulaIn.massKmKg, DEFAULT_PRICING.parcel.formula.massKmKg)
+    ),
+    maxKg: Math.min(
+      1000,
+      Math.max(
+        1,
+        num(formulaIn.maxKg, DEFAULT_PRICING.parcel.formula.maxKg)
+      )
+    ),
+  };
+  const categoryIds: ParcelCategoryId[] = [
+    "small",
+    "medium",
+    "large",
+    "xl",
+    "heavy",
+    "bulk",
+    "pallet",
+    "freight",
+  ];
   const categories: ParcelCategory[] = catsIn
     .map((row) => {
       const r = row as ParcelCategory;
       const id = r.id;
-      if (id !== "small" && id !== "medium" && id !== "large") return null;
+      if (!categoryIds.includes(id)) return null;
       return {
         id,
         label: String(r.label || id),
         maxKg: num(r.maxKg, 0),
         baseCad: num(r.baseCad, 0),
         perKmCad: num(r.perKmCad, 0),
+        perKgCad: num(r.perKgCad, 0),
       };
     })
     .filter((row): row is ParcelCategory => row != null && row.maxKg > 0);
@@ -143,6 +266,9 @@ export function mergePricingConfig(raw: unknown): PricingConfig {
   const rfactoParcel = num(parcel.rfactoShare, DEFAULT_PRICING.parcel.rfactoShare);
   const storedGrid = num(course.gridVersion, 0);
   const upgradeCourseGrid = storedGrid < DEFAULT_PRICING.course.gridVersion;
+  const storedParcelGrid = num(parcel.gridVersion, 0);
+  const upgradeParcelGrid =
+    storedParcelGrid < DEFAULT_PRICING.parcel.gridVersion;
   const capRaw = course.maxDriverEarnsCadPerSeat;
   const cap =
     capRaw == null || capRaw === ""
@@ -168,7 +294,13 @@ export function mergePricingConfig(raw: unknown): PricingConfig {
         cap == null || !Number.isFinite(cap) || cap === 0 ? null : cap,
     },
     parcel: {
-      categories: categories.length ? categories : DEFAULT_PRICING.parcel.categories,
+      gridVersion: DEFAULT_PRICING.parcel.gridVersion,
+      formula: upgradeParcelGrid ? DEFAULT_PRICING.parcel.formula : formula,
+      categories: upgradeParcelGrid
+        ? DEFAULT_PRICING.parcel.categories
+        : categories.length
+          ? categories
+          : DEFAULT_PRICING.parcel.categories,
       partnerShare: partnerParcel,
       rfactoShare: rfactoParcel,
       extrasCad: {

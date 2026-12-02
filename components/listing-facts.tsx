@@ -14,6 +14,11 @@ const CAT_KEY = {
   small: "listing_cat_small",
   medium: "listing_cat_medium",
   large: "listing_cat_large",
+  xl: "listing_cat_xl",
+  heavy: "listing_cat_heavy",
+  bulk: "listing_cat_bulk",
+  pallet: "listing_cat_pallet",
+  freight: "listing_cat_freight",
 } as const;
 
 export function ListingFacts({ listing }: { listing: ListingCard }) {

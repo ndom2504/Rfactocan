@@ -10,7 +10,7 @@ const patchSchema = z.object({
   fromCity: z.string().min(2).optional(),
   toCountry: z.string().min(2).optional(),
   toCity: z.string().min(2).optional(),
-  weightKg: z.coerce.number().positive().max(100).optional(),
+  weightKg: z.coerce.number().positive().max(1000).optional(),
   description: z.string().min(5).max(2000).optional(),
   photos: z.array(z.string()).max(5).optional(),
   urgency: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).optional(),

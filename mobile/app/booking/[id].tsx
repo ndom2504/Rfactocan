@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Chip, ChipRow } from "@/components/chip";
+import { LinkedText } from "@/components/linked-text";
 import { DisputePanel } from "@/components/dispute-panel";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -852,9 +853,11 @@ export default function BookingDetailScreen() {
                     ) : null}
                   </View>
                 ) : (
-                  <Text style={{ color: colors.foreground, marginTop: 4 }}>
-                    {publicListingNotes(item.body || "") || item.body}
-                  </Text>
+                  <LinkedText
+                    text={publicListingNotes(item.body || "") || item.body || ""}
+                    color={colors.foreground}
+                    style={{ marginTop: 4 }}
+                  />
                 )}
                 {mine ? (
                   <Muted>

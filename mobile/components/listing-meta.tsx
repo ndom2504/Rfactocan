@@ -36,6 +36,11 @@ export function ListingFacts({ listing }: { listing: ListingCard }) {
     if (listing.parcelCategory === "small") bits.push(t("listing_cat_small"));
     if (listing.parcelCategory === "medium") bits.push(t("listing_cat_medium"));
     if (listing.parcelCategory === "large") bits.push(t("listing_cat_large"));
+    if (listing.parcelCategory === "xl") bits.push(t("listing_cat_xl"));
+    if (listing.parcelCategory === "heavy") bits.push(t("listing_cat_heavy"));
+    if (listing.parcelCategory === "bulk") bits.push(t("listing_cat_bulk"));
+    if (listing.parcelCategory === "pallet") bits.push(t("listing_cat_pallet"));
+    if (listing.parcelCategory === "freight") bits.push(t("listing_cat_freight"));
     if (listing.capacityKg != null) {
       bits.push(t("listing_capacity").replace("{kg}", String(listing.capacityKg)));
     }

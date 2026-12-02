@@ -19,7 +19,7 @@ export type QuoteInput = {
   units: number;
   urgency?: QuoteUrgency;
   listedSeats?: number;
-  parcelCategory?: "small" | "medium" | "large";
+  parcelCategory?: import("@/lib/pricing-config").ParcelCategoryId;
   extras?: { pickup?: boolean; homeDelivery?: boolean; urgent?: boolean };
 };
 

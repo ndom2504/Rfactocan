@@ -27,7 +27,7 @@ import {
   type CarrierType,
 } from "@/lib/user-intent";
 import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle-notes";
-import { encodeLyftText } from "@/lib/lyft";
+import { encodeLyftText, withListingPitch } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import {
   encodeNotesWithRoute,
@@ -41,7 +41,7 @@ import { useServerQuote } from "@/components/use-server-quote";
 export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}) {
   const router = useRouter();
   const params = useSearchParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const isRide =
     lyftKind === "course" || params.get("lyft") === "course";
   const [error, setError] = useState("");
@@ -60,6 +60,11 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [companyInsurance, setCompanyInsurance] = useState("");
   const [companyBase, setCompanyBase] = useState("");
   const [route, setRoute] = useState<RoutePath | null>(null);
+  const [notes, setNotes] = useState("");
+  const lyftMeta = {
+    kind: (isRide ? "course" : "colis") as const,
+    role: isRide ? ("driver" as const) : ("carry" as const),
+  };
   const [transportType, setTransportType] = useState("CAR");
   const [units, setUnits] = useState(isRide ? "1" : "5");
   const [listedPrice, setListedPrice] = useState("");
@@ -92,6 +97,21 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   useEffect(() => {
     setCarrierType(loadUserIntent().carrierType);
   }, []);
+
+  useEffect(() => {
+    const fromCity = route?.from.city?.trim() ?? "";
+    const toCity = route?.to.city?.trim() ?? "";
+    setNotes((current) =>
+      withListingPitch(
+        current,
+        fromCity,
+        toCity,
+        lyftMeta,
+        locale === "en" ? "en" : "fr"
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route?.from.city, route?.to.city, isRide, locale]);
 
   useEffect(() => {
     if (!priceTouched && quote?.listedUnitPrice) {
@@ -257,7 +277,13 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       }
     }
 
-    const userNotes = String(fd.get("notes") || "").trim();
+    const userNotes = withListingPitch(
+      notes,
+      fromCity,
+      toCity,
+      lyftMeta,
+      locale === "en" ? "en" : "fr"
+    );
     let notes = encodeNotesWithVehicle(
       userNotes,
       needsVehicleNow
@@ -601,7 +627,13 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
         )}
         <div className="space-y-2">
           <Label htmlFor="notes">{t("notes")}</Label>
-          <Textarea id="notes" name="notes" />
+          <Textarea
+            id="notes"
+            name="notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+          <p className="text-xs text-[var(--muted)]">{t("listing_pitch_hint")}</p>
         </div>
         {error && <p className="text-sm text-red-700">{error}</p>}
         <Button type="submit" disabled={loading || uploading}>

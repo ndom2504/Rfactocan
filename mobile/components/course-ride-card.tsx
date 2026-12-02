@@ -14,15 +14,17 @@ import {
 import { communityListingCta } from "@/lib/lyft-cta";
 import { showIdentityVerified } from "@/lib/kyc";
 
-function corridorTitle(
+function listingHeadline(
   fromCity?: string | null,
   toCity?: string | null,
   fallback?: string | null
 ) {
+  const raw = (fallback ?? "").trim();
+  if (raw && !/^Lyft (course|colis)/i.test(raw)) return raw;
   if (fromCity?.trim() && toCity?.trim()) {
     return `${fromCity.trim()} → ${toCity.trim()}`;
   }
-  return (fallback ?? "").replace(/^Lyft (course|colis)[^·]*·\s*/i, "").trim();
+  return raw.replace(/^Lyft (course|colis)[^·]*·\s*/i, "").trim();
 }
 
 export function CourseRideCard({
@@ -61,7 +63,7 @@ export function CourseRideCard({
   }, [mapUrl]);
 
   const colis = listing.kind === "colis";
-  const lane = corridorTitle(fromCity, toCity, title);
+  const lane = listingHeadline(fromCity, toCity, title);
   const duration = formatDriveDuration(listing.durationMin);
   const left = listingSeatsLeft(listing);
   const seats =
@@ -77,7 +79,17 @@ export function CourseRideCard({
         ? t("listing_cat_medium")
         : listing.parcelCategory === "large"
           ? t("listing_cat_large")
-          : "",
+          : listing.parcelCategory === "xl"
+            ? t("listing_cat_xl")
+            : listing.parcelCategory === "heavy"
+              ? t("listing_cat_heavy")
+              : listing.parcelCategory === "bulk"
+                ? t("listing_cat_bulk")
+                : listing.parcelCategory === "pallet"
+                  ? t("listing_cat_pallet")
+                  : listing.parcelCategory === "freight"
+                    ? t("listing_cat_freight")
+                    : "",
     listing.capacityKg != null
       ? t("listing_capacity").replace("{kg}", String(listing.capacityKg))
       : "",

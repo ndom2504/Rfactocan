@@ -11,7 +11,18 @@ export const quoteRequestSchema = z.object({
   durationMin: z.number().optional(),
   units: z.number().positive(),
   listedSeats: z.number().positive().optional(),
-  parcelCategory: z.enum(["small", "medium", "large"]).optional(),
+  parcelCategory: z
+    .enum([
+      "small",
+      "medium",
+      "large",
+      "xl",
+      "heavy",
+      "bulk",
+      "pallet",
+      "freight",
+    ])
+    .optional(),
   extras: z
     .object({
       pickup: z.boolean().optional(),

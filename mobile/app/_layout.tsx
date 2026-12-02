@@ -187,7 +187,12 @@ export default function RootLayout() {
           <Stack.Screen name="in" options={{ headerShown: true, title: "In" }} />
           <Stack.Screen
             name="messages/[id]"
-            options={{ headerShown: true, title: "Conversation" }}
+            options={{
+              headerShown: true,
+              title: "Conversation",
+              fullScreenGestureEnabled: false,
+              gestureResponseDistance: 24,
+            }}
           />
           <Stack.Screen
             name="service-payments/[id]"

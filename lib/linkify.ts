@@ -26,6 +26,20 @@ function toHref(raw: string): string {
   return `https://${raw}`;
 }
 
+export function looksLikeSharedUrl(text: string): boolean {
+  const t = text.trim();
+  if (!t || t.includes("\n") || t.includes(" ")) return false;
+  return /^(https?:\/\/|www\.)/i.test(t) || t.startsWith("/");
+}
+
+export function firstHttpUrl(text: string): string | null {
+  const m = text.match(/(https?:\/\/[^\s<]+)|(www\.[^\s<]+)/i);
+  if (!m) return null;
+  const raw = m[0].replace(/[.,;:!?)}\]'"»]+$/, "");
+  if (!raw) return null;
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
 export function splitLinkify(text: string): LinkifyPart[] {
   if (!text) return [];
   const parts: LinkifyPart[] = [];

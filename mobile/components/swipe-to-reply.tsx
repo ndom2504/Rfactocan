@@ -6,8 +6,8 @@ import {
   type ViewStyle,
 } from "react-native";
 
-const TRIGGER = 64;
-const MAX = 108;
+const TRIGGER = 56;
+const MAX = 96;
 
 export function SwipeToReply({
   onReply,
@@ -19,31 +19,27 @@ export function SwipeToReply({
   style?: StyleProp<ViewStyle>;
 }) {
   const translateX = useRef(new Animated.Value(0)).current;
-  const triggered = useRef(false);
 
   const pan = useMemo(
     () =>
       PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
         onMoveShouldSetPanResponder: (_, g) =>
-          g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.35,
+          g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy) + 6,
         onMoveShouldSetPanResponderCapture: (_, g) =>
-          g.dx > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
-        onPanResponderGrant: () => {
-          triggered.current = false;
-        },
+          g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy) + 6,
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
         onPanResponderMove: (_, g) => {
-          const x = Math.min(MAX, Math.max(0, g.dx));
-          translateX.setValue(x);
+          translateX.setValue(Math.min(MAX, Math.max(0, g.dx)));
         },
         onPanResponderRelease: (_, g) => {
-          if (g.dx > TRIGGER || g.vx > 0.6) {
-            triggered.current = true;
-            onReply();
-          }
+          if (g.dx > TRIGGER || g.vx > 0.45) onReply();
           Animated.spring(translateX, {
             toValue: 0,
             useNativeDriver: true,
-            bounciness: 6,
+            bounciness: 5,
           }).start();
         },
         onPanResponderTerminate: () => {
@@ -52,7 +48,6 @@ export function SwipeToReply({
             useNativeDriver: true,
           }).start();
         },
-        onPanResponderTerminationRequest: () => true,
       }),
     [onReply, translateX]
   );
@@ -61,7 +56,7 @@ export function SwipeToReply({
     <Animated.View
       {...pan.panHandlers}
       collapsable={false}
-      style={[{ width: "100%", transform: [{ translateX }] }, style]}
+      style={[{ alignSelf: "stretch", transform: [{ translateX }] }, style]}
     >
       {children}
     </Animated.View>

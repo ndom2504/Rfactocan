@@ -13,7 +13,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "31",
+      "buildNumber": "32",
       "bundleIdentifier": "com.rfacto.app",
       "icon": "./assets/images/icon.png",
       "usesAppleSignIn": true,
