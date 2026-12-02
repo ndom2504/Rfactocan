@@ -21,7 +21,7 @@ import { currencyForUser, type MoneyCurrency } from "@/lib/currency";
 import { encodeNotesWithQuote, type QuoteUrgency } from "@/lib/quote";
 import { QuoteCard } from "@/components/quote-card";
 import { useServerQuote } from "@/components/use-server-quote";
-import { encodeLyftText, withListingPitch } from "@/lib/lyft";
+import { encodeLyftText, withListingPitch, type LyftMeta } from "@/lib/lyft";
 import {
   parcelCategoryFromKg,
   parcelCategoryLabelKey,
@@ -60,13 +60,13 @@ function NewRequestForm() {
   const [parcelUrgency, setParcelUrgency] = useState<QuoteUrgency>("NORMAL");
   const [route, setRoute] = useState<RoutePath | null>(null);
   const [description, setDescription] = useState("");
-  const lyftMeta = {
-    kind: (isRide ? "course" : "colis") as const,
+  const lyftMeta: LyftMeta = {
+    kind: isRide ? "course" : "colis",
     role: isRide
-      ? ("passenger" as const)
+      ? "passenger"
       : orderIntent === "recevoir"
-        ? ("receive" as const)
-        : ("send" as const),
+        ? "receive"
+        : "send",
   };
   const lyftVehicleTypes = roadTypesForLyft(isRide ? "course" : "colis").map(
     (opt) => opt.code

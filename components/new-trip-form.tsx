@@ -27,7 +27,7 @@ import {
   type CarrierType,
 } from "@/lib/user-intent";
 import { encodeNotesWithVehicle, encodeNotesWithCommercial } from "@/lib/vehicle-notes";
-import { encodeLyftText, withListingPitch } from "@/lib/lyft";
+import { encodeLyftText, withListingPitch, type LyftMeta } from "@/lib/lyft";
 import { RouteMapPicker } from "@/components/route-map-picker";
 import {
   encodeNotesWithRoute,
@@ -61,9 +61,9 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
   const [companyBase, setCompanyBase] = useState("");
   const [route, setRoute] = useState<RoutePath | null>(null);
   const [notes, setNotes] = useState("");
-  const lyftMeta = {
-    kind: (isRide ? "course" : "colis") as const,
-    role: isRide ? ("driver" as const) : ("carry" as const),
+  const lyftMeta: LyftMeta = {
+    kind: isRide ? "course" : "colis",
+    role: isRide ? "driver" : "carry",
   };
   const [transportType, setTransportType] = useState("CAR");
   const [units, setUnits] = useState(isRide ? "1" : "5");
