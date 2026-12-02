@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
 import { api, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { bookingStatusLabel, useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import {
   Badge,
   Button,
@@ -25,6 +25,7 @@ type RequestDetail = {
   fromCountry: string;
   toCountry: string;
   weightKg: number;
+  declaredValue?: number | null;
   description: string;
   urgency: string;
   status: string;
@@ -106,6 +107,9 @@ export default function RequestDetailScreen() {
         <Card>
           <Muted>
             {request.weightKg} kg
+            {request.declaredValue != null
+              ? ` · ${t("declared_value")} ${formatMoney(request.declaredValue)}`
+              : ""}
             {request.desiredDate
               ? ` · souhaité ${formatDate(request.desiredDate)}`
               : ""}

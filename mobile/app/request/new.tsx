@@ -99,6 +99,7 @@ export default function NewRequestScreen() {
         }
       : null
   );
+  const [declaredValue, setDeclaredValue] = useState("");
   const [description, setDescription] = useState("");
   const lyftMeta = {
     kind: (isRide ? "course" : "colis") as const,
@@ -195,6 +196,11 @@ export default function NewRequestScreen() {
             ) ?? "",
           urgency: isRide ? "NORMAL" : parcelUrgency,
           photos: isRide ? [] : photos,
+          declaredValue: (() => {
+            if (isRide) return undefined;
+            const n = Number(declaredValue.replace(",", "."));
+            return Number.isFinite(n) && n >= 0 ? n : undefined;
+          })(),
         }),
       });
       router.replace(`/request/${data.request.id}`);
@@ -249,6 +255,14 @@ export default function NewRequestScreen() {
                 value={weightKg}
                 onChangeText={setWeightKg}
               />
+              {!isRide ? (
+                <Field
+                  label={t("declared_value")}
+                  keyboardType="decimal-pad"
+                  value={declaredValue}
+                  onChangeText={setDeclaredValue}
+                />
+              ) : null}
               {!isRide ? (
                 <>
                   <Muted>

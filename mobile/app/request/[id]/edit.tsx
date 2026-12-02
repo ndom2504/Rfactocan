@@ -15,6 +15,7 @@ export default function EditRequestScreen() {
   const [toCountry, setToCountry] = useState("");
   const [toCity, setToCity] = useState("");
   const [weightKg, setWeightKg] = useState("");
+  const [declaredValue, setDeclaredValue] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,6 +31,7 @@ export default function EditRequestScreen() {
           toCountry: string;
           toCity: string;
           weightKg: number;
+          declaredValue?: number | null;
           description: string;
         };
       }>(`/api/requests/${id}`);
@@ -39,6 +41,9 @@ export default function EditRequestScreen() {
       setToCountry(req.toCountry);
       setToCity(req.toCity);
       setWeightKg(String(req.weightKg));
+      setDeclaredValue(
+        req.declaredValue != null ? String(req.declaredValue) : ""
+      );
       setDescription(req.description);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("retry"));
@@ -66,6 +71,10 @@ export default function EditRequestScreen() {
           toCountry: toCountry.trim().toUpperCase(),
           toCity: toCity.trim(),
           weightKg: Number(weightKg),
+          declaredValue: (() => {
+            const n = Number(declaredValue.replace(",", "."));
+            return Number.isFinite(n) && n >= 0 ? n : null;
+          })(),
           description: description.trim(),
         }),
       });
@@ -108,6 +117,12 @@ export default function EditRequestScreen() {
             keyboardType="decimal-pad"
             value={weightKg}
             onChangeText={setWeightKg}
+          />
+          <Field
+            label={t("declared_value")}
+            keyboardType="decimal-pad"
+            value={declaredValue}
+            onChangeText={setDeclaredValue}
           />
           <Field
             label="Description"
