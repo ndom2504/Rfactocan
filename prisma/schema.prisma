@@ -237,6 +237,10 @@ model User {
   lastLat                      Float?
   lastLng                      Float?
   lastLocationAt               DateTime?
+  /// Dispatch opt-in Course: null = OFF; timestamp in the future = available
+  courseAvailableUntil         DateTime?
+  /// Dispatch opt-in Colis: null = OFF; timestamp in the future = available
+  colisAvailableUntil          DateTime?
   /// Opt-in for nearby job / service push alerts (default on)
   nearbyAlertsEnabled          Boolean                 @default(true)
   /// Named ambassador by admin (keeps product role)
@@ -315,9 +319,12 @@ model User {
   memberStatuses            MemberStatus[]
   memberStatusViews         MemberStatusView[]      @relation("MemberStatusViewer")
   memberStatusReactions     MemberStatusReaction[]
+  dispatchOffers            DispatchOffer[]
 
   @@index([referredById])
   @@index([ambassadorRequestStatus])
+  @@index([courseAvailableUntil])
+  @@index([colisAvailableUntil])
 }
 
 /// FCM (or other) push device tokens for Uber-style job alerts.
@@ -351,6 +358,51 @@ model Notification {
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+}
+
+/// Pre-booking Dispatch offer window. Acceptance still creates a Booking.
+model DispatchJob {
+  id            String   @id @default(cuid())
+  /// COURSE_PASSENGER | COURSE_DRIVER | PARCEL_REQUEST | PARCEL_TRIP
+  kind          String
+  /// trip | request
+  listingType   String
+  listingId     String
+  ownerId       String
+  exclusive     Boolean  @default(true)
+  wave          Int      @default(1)
+  radiusKm      Int      @default(15)
+  /// OPEN | FULFILLED | CANCELLED | EXPIRED
+  status        String   @default("OPEN")
+  waveStartedAt DateTime @default(now())
+  waveExpiresAt DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  offers DispatchOffer[]
+
+  @@unique([listingType, listingId, kind])
+  @@index([status, waveExpiresAt])
+  @@index([status, wave])
+}
+
+model DispatchOffer {
+  id        String    @id @default(cuid())
+  jobId     String
+  userId    String
+  wave      Int
+  expiresAt DateTime
+  /// OFFERED | ACCEPTED | REFUSED | EXPIRED | LOST
+  status    String    @default("OFFERED")
+  bookingId String?
+  createdAt DateTime  @default(now())
+
+  job  DispatchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, userId])
+  @@index([userId, status])
+  @@index([status, expiresAt])
 }
 
 model PasswordResetToken {

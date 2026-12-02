@@ -84,6 +84,8 @@ export async function deleteUserAccount(userId: string) {
         lastLat: null,
         lastLng: null,
         lastLocationAt: null,
+        courseAvailableUntil: null,
+        colisAvailableUntil: null,
         nearbyAlertsEnabled: false,
         isAmbassador: false,
         agentCode: null,

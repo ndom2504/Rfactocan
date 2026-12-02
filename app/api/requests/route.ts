@@ -8,6 +8,7 @@ import {
   normalizeParcelOrderSide,
   type OrderNeedTypeId,
 } from "@/lib/order-need";
+import { startDispatchForRequestBackground } from "@/lib/dispatch";
 import { notifyCorridorForListingBackground } from "@/lib/listing-notify";
 import { prisma } from "@/lib/prisma";
 import {
@@ -159,6 +160,7 @@ export async function POST(request: Request) {
         body: `${parcel.fromCity} → ${parcel.toCity}`,
         href: `/requests/${parcel.id}`,
       });
+      startDispatchForRequestBackground(parcel);
       return NextResponse.json(
         { request: serializeRequest(parcel) },
         { status: 201 }

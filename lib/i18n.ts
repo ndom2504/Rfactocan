@@ -1849,6 +1849,14 @@ const dict = {
     bank_to_setup: "Compte bancaire à configurer",
     account_verified: "Compte vérifié",
     profile_saved: "Profil mis à jour.",
+    dispatch_availability_title: "Disponibilité Dispatch",
+    dispatch_availability_hint:
+      "Course et Colis sont indépendants. Ce n’est pas la session : sans l’app ouverte, la disponibilité expire en deux minutes.",
+    dispatch_course: "Course",
+    dispatch_colis: "Colis",
+    dispatch_on: "Disponible",
+    dispatch_off: "Indisponible",
+    dispatch_stale: "Expirée — rouvrez l’app",
     profile_banner: "Bannière de profil",
     profile_banner_hint:
       "Image de couverture affichée sur votre profil (jpeg, png, webp — compressée automatiquement).",
@@ -3810,6 +3818,14 @@ const dict = {
     bank_to_setup: "Bank account to set up",
     account_verified: "Verified account",
     profile_saved: "Profile updated.",
+    dispatch_availability_title: "Dispatch availability",
+    dispatch_availability_hint:
+      "Ride and parcel are independent. This is not your login session: if the app is closed, availability expires in two minutes.",
+    dispatch_course: "Ride",
+    dispatch_colis: "Parcel",
+    dispatch_on: "Available",
+    dispatch_off: "Unavailable",
+    dispatch_stale: "Expired — open the app",
     profile_banner: "Profile banner",
     profile_banner_hint:
       "Cover image shown on your profile (jpeg, png, webp — compressed automatically).",

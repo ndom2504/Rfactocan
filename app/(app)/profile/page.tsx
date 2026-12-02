@@ -16,6 +16,7 @@ import { CountrySuggest } from "@/components/country-suggest";
 import { resolveCountryCode } from "@/lib/detect-country";
 import { currencyForCountry } from "@/lib/currency";
 import { IntentPicker } from "@/components/intent-picker";
+import { AvailabilityToggles } from "@/components/availability-toggles";
 import { PayoutChannelPicker } from "@/components/payout-channel-picker";
 import { AmbassadorEarnPanel } from "@/components/ambassador-earn-panel";
 import { KYC_STATUS_LABELS } from "@/lib/corridors";
@@ -856,6 +857,8 @@ function ProfileForm() {
               </p>
             </div>
           </div>
+
+          <AvailabilityToggles />
 
           <div className="space-y-2" data-tour="profile-intent">
             <Label>{t("bio")}</Label>

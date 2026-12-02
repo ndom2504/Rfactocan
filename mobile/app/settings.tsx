@@ -47,6 +47,13 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [showLiability, setShowLiability] = useState(false);
   const [pushTesting, setPushTesting] = useState(false);
+  const [courseOptedIn, setCourseOptedIn] = useState(false);
+  const [colisOptedIn, setColisOptedIn] = useState(false);
+  const [courseAvailable, setCourseAvailable] = useState(false);
+  const [colisAvailable, setColisAvailable] = useState(false);
+  const [availabilityBusy, setAvailabilityBusy] = useState<
+    "course" | "colis" | null
+  >(null);
 
   async function load() {
     try {
@@ -55,6 +62,23 @@ export default function SettingsScreen() {
       setProfile({ ...u, kycRequired: sessionUser?.kycRequired ?? u.kycRequired });
       setLanguage(u.language === "en" ? "en" : "fr");
       setPreferredCurrency(u.preferredCurrency ?? "CAD");
+      try {
+        const avail = await api<{
+          availability?: {
+            courseOptedIn?: boolean;
+            colisOptedIn?: boolean;
+            courseAvailable?: boolean;
+            colisAvailable?: boolean;
+          };
+        }>("/api/availability");
+        const a = avail.availability;
+        setCourseOptedIn(Boolean(a?.courseOptedIn));
+        setColisOptedIn(Boolean(a?.colisOptedIn));
+        setCourseAvailable(Boolean(a?.courseAvailable));
+        setColisAvailable(Boolean(a?.colisAvailable));
+      } catch {
+        /* availability is optional until SQL is applied */
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("retry"));
     } finally {
@@ -84,6 +108,33 @@ export default function SettingsScreen() {
     setProfile(data.user);
     await refresh();
     setMessage(t("profile_saved"));
+  }
+
+  async function setLane(lane: "course" | "colis", on: boolean) {
+    setAvailabilityBusy(lane);
+    setError("");
+    try {
+      const data = await api<{
+        availability?: {
+          courseOptedIn?: boolean;
+          colisOptedIn?: boolean;
+          courseAvailable?: boolean;
+          colisAvailable?: boolean;
+        };
+      }>("/api/availability", {
+        method: "POST",
+        body: JSON.stringify({ [lane]: on }),
+      });
+      const a = data.availability;
+      setCourseOptedIn(Boolean(a?.courseOptedIn));
+      setColisOptedIn(Boolean(a?.colisOptedIn));
+      setCourseAvailable(Boolean(a?.courseAvailable));
+      setColisAvailable(Boolean(a?.colisAvailable));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("retry"));
+    } finally {
+      setAvailabilityBusy(null);
+    }
   }
 
   async function onLanguage(next: Locale) {
@@ -207,6 +258,63 @@ export default function SettingsScreen() {
             onPress={() => theme?.setMode("dark")}
           />
         </ChipRow>
+
+        <Text
+          style={{
+            fontWeight: "700",
+            marginTop: 16,
+            marginBottom: 8,
+            color: colors.foreground,
+          }}
+        >
+          {t("dispatch_availability_title")}
+        </Text>
+        <Muted>{t("dispatch_availability_hint")}</Muted>
+        <Text style={{ color: colors.muted, marginTop: 8, marginBottom: 4 }}>
+          {t("dispatch_course")}
+          {": "}
+          {!courseOptedIn
+            ? t("dispatch_off")
+            : courseAvailable
+              ? t("dispatch_on")
+              : t("dispatch_stale")}
+        </Text>
+        <ChipRow>
+          <Chip
+            label={t("dispatch_on")}
+            selected={courseOptedIn}
+            onPress={() => void setLane("course", true)}
+          />
+          <Chip
+            label={t("dispatch_off")}
+            selected={!courseOptedIn}
+            onPress={() => void setLane("course", false)}
+          />
+        </ChipRow>
+        <Text style={{ color: colors.muted, marginTop: 8, marginBottom: 4 }}>
+          {t("dispatch_colis")}
+          {": "}
+          {!colisOptedIn
+            ? t("dispatch_off")
+            : colisAvailable
+              ? t("dispatch_on")
+              : t("dispatch_stale")}
+        </Text>
+        <ChipRow>
+          <Chip
+            label={t("dispatch_on")}
+            selected={colisOptedIn}
+            onPress={() => void setLane("colis", true)}
+          />
+          <Chip
+            label={t("dispatch_off")}
+            selected={!colisOptedIn}
+            onPress={() => void setLane("colis", false)}
+          />
+        </ChipRow>
+        {availabilityBusy ? (
+          <Muted>{t("loading")}</Muted>
+        ) : null}
 
         <Text style={{ fontWeight: "700", marginTop: 16, marginBottom: 8, color: colors.foreground }}>
           {t("language")}

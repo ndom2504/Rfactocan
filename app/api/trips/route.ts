@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { openTripDateWhere } from "@/lib/listing-freshness";
+import { startDispatchForTripBackground } from "@/lib/dispatch";
 import { notifyCorridorForListingBackground } from "@/lib/listing-notify";
 import { prisma } from "@/lib/prisma";
 import {
@@ -189,6 +190,7 @@ export async function POST(request: Request) {
       body: `${trip.fromCity} → ${trip.toCity}`,
       href: `/trips/${trip.id}`,
     });
+    startDispatchForTripBackground(trip);
     return NextResponse.json({ trip }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
