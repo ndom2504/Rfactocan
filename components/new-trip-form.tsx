@@ -277,15 +277,14 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       }
     }
 
-    const userNotes = withListingPitch(
-      notes,
-      fromCity,
-      toCity,
-      lyftMeta,
-      locale === "en" ? "en" : "fr"
-    );
-    let notes = encodeNotesWithVehicle(
-      userNotes,
+    let encoded = encodeNotesWithVehicle(
+      withListingPitch(
+        notes,
+        fromCity,
+        toCity,
+        lyftMeta,
+        locale === "en" ? "en" : "fr"
+      ),
       needsVehicleNow
         ? {
             plate: vehiclePlate,
@@ -294,8 +293,8 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
           }
         : null
     );
-    notes = encodeNotesWithCommercial(
-      notes,
+    encoded = encodeNotesWithCommercial(
+      encoded,
       carrierType === "commercial"
         ? {
             company: companyName,
@@ -305,16 +304,13 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
           }
         : null
     );
-    notes = encodeLyftText(notes, {
-      kind: isRide ? "course" : "colis",
-      role: isRide ? "driver" : "carry",
-    });
-    notes =
+    encoded = encodeLyftText(encoded, lyftMeta);
+    encoded =
       encodeNotesWithRoute(
-        notes,
+        encoded,
         useExactRoute && route ? withRouteMetrics(route) : null
-      ) ?? notes;
-    notes = encodeNotesWithQuote(notes, quote) ?? notes;
+      ) ?? encoded;
+    encoded = encodeNotesWithQuote(encoded, quote) ?? encoded;
 
     const payload = {
       fromCountry: fromCountryValue,
@@ -329,7 +325,7 @@ export function NewTripForm({ lyftKind }: { lyftKind?: "colis" | "course" } = {}
       transportMode: mode,
       transportType,
       acceptedGoods: isRide ? acceptedGoods || "Passagers" : acceptedGoods,
-      notes,
+      notes: encoded,
       airline: String(fd.get("airline") || "").trim() || undefined,
       flightNumber: String(fd.get("flightNumber") || "").trim() || undefined,
       fromAirportCode:
