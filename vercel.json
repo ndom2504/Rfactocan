@@ -7,10 +7,6 @@
     {
       "path": "/api/cron/virtual-community",
       "schedule": "0 12 * * *"
-    },
-    {
-      "path": "/api/cron/dispatch-tick",
-      "schedule": "* * * * *"
     }
   ]
 }

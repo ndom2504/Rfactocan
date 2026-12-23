@@ -5,7 +5,9 @@ import {
   serializeAvailability,
   untilAfterToggle,
 } from "@/lib/availability";
+import { tickDispatchJobs } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
+import { scheduleBackground } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Introuvable" }, { status: 404 });
   }
+  scheduleBackground(tickDispatchJobs());
   return NextResponse.json({ availability: serializeAvailability(user) });
 }
 
@@ -65,6 +68,7 @@ export async function POST(request: Request) {
     data.colisAvailableUntil = untilAfterToggle(parsed.data.colis);
   }
 
+  scheduleBackground(tickDispatchJobs());
   const user = await prisma.user.update({
     where: { id: session.id },
     data,

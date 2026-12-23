@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { tickDispatchJobs } from "@/lib/dispatch";
 import { prisma } from "@/lib/prisma";
+import { scheduleBackground } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +13,7 @@ export async function GET() {
   }
 
   const now = new Date();
+  scheduleBackground(tickDispatchJobs());
   const rows = await prisma.dispatchOffer.findMany({
     where: {
       userId: session.id,

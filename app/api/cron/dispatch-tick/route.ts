@@ -5,7 +5,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Every minute on Vercel Pro. Wave 1 is 30s in DB; the cron is the safety net. */
+/**
+ * Dispatch wave safety net. Not registered in vercel.json: Hobby only allows
+ * daily crons. Call manually, from a Pro cron, or via lazy ticks in-app.
+ */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (secret) {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { tickDispatchJobs } from "@/lib/dispatch";
 import { releaseExpiredPayments } from "@/lib/payments/expiry";
 
 export const runtime = "nodejs";
@@ -22,5 +23,6 @@ export async function GET(request: Request) {
   }
 
   const expired = await releaseExpiredPayments();
-  return NextResponse.json({ ok: true, expired });
+  const dispatch = await tickDispatchJobs();
+  return NextResponse.json({ ok: true, expired, dispatch });
 }
