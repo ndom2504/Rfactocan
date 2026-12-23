@@ -5,7 +5,7 @@ import {
   parcelPricingEngine,
   parcelTransportCad,
 } from "./parcel-pricing";
-import { DEFAULT_PRICING } from "./pricing-config";
+import { DEFAULT_PRICING, mergePricingConfig } from "./pricing-config";
 import { quoteWithConfig } from "./pricing";
 
 const formula = DEFAULT_PRICING.parcel.formula;
@@ -80,6 +80,27 @@ describe("parcelPricingEngine", () => {
     });
     assert.equal(ok.blocked, false);
     assert.equal(over.blocked, true);
+  });
+
+  it("replaces a stored grid v3 formula with the halved v4 rates", () => {
+    const merged = mergePricingConfig({
+      parcel: {
+        gridVersion: 3,
+        formula: {
+          handlingCad: 3.5,
+          weightCoeff: 1.8,
+          perKmCad: 0.1,
+        },
+      },
+    });
+    assert.equal(merged.parcel.gridVersion, 4);
+    assert.equal(merged.parcel.formula.handlingCad, 1.75);
+    assert.equal(merged.parcel.formula.weightCoeff, 0.9);
+    assert.equal(merged.parcel.formula.perKmCad, 0.05);
+    const old =
+      3.5 + 1.8 * 25 ** 0.65 + 0.1 * 170 * (1 + 25 / 120);
+    const next = parcelTransportCad(170, 25, merged.parcel.formula);
+    assert.equal(Number(next.toFixed(2)), Number((old / 2).toFixed(2)));
   });
 
   it("keeps extras off the carrier split", () => {

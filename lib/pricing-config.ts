@@ -86,12 +86,12 @@ export const DEFAULT_PRICING: PricingConfig = {
     maxDriverEarnsCadPerSeat: null,
   },
   parcel: {
-    gridVersion: 3,
+    gridVersion: 4,
     formula: {
-      handlingCad: 3.5,
-      weightCoeff: 1.8,
+      handlingCad: 1.75,
+      weightCoeff: 0.9,
       weightExp: 0.65,
-      perKmCad: 0.1,
+      perKmCad: 0.05,
       massKmKg: 120,
       maxKg: 1000,
     },
