@@ -9,7 +9,8 @@ export type MapSuggestion = {
   lat: number;
 };
 
-const SAME_TOWN_MAX_KM = 40;
+/** Drop only overseas homonyms. Canada-wide trips stay selectable. */
+const SAME_TOWN_MAX_KM = 8000;
 
 export function isSaneLatLng(lat: number, lng: number) {
   return (

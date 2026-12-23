@@ -32,6 +32,25 @@ test("keeps Laurier-Station Talbot and drops an African homonym", () => {
   assert.equal(hits[0]?.id, "near");
 });
 
+test("keeps an intercity hit when the other pin is already set", () => {
+  const sherbrooke = { lat: 45.38, lng: -71.93 };
+  const hits = filterNearbySuggestions(
+    [
+      {
+        id: "laurier",
+        address: "Laurier-Station, Québec",
+        city: "Laurier-Station",
+        country: "CA",
+        lng: -71.63,
+        lat: 46.54,
+      },
+    ],
+    sherbrooke
+  );
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0]?.id, "laurier");
+});
+
 test("anchors a street query to the pickup city", () => {
   assert.equal(
     suggestQueryWithAnchor("109 Rue Talbot", {

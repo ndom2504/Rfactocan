@@ -55,21 +55,14 @@ export function RouteMapPicker({
       return;
     }
     const handle = window.setTimeout(() => {
-      const params = mapsSuggestSearchParams({
-        q,
-        proximity: from,
-        country: from?.country,
-        anchor: from
-          ? { city: from.city, country: from.country }
-          : null,
-      });
+      const params = mapsSuggestSearchParams({ q });
       void fetch(`/api/maps/suggest?${params}`)
         .then((r) => r.json())
         .then((data) => setToHits(data.suggestions ?? []))
         .catch(() => setToHits([]));
     }, 280);
     return () => window.clearTimeout(handle);
-  }, [toQuery, from]);
+  }, [toQuery]);
 
   useEffect(() => {
     if (!from || !to) {
